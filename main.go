@@ -227,7 +227,7 @@ type HandlerFunc func(topic string, payload string)
 var HANDLERS []HandlerFunc
 
 func checkLowRange(topic string, payload string) {
-	if topic != config.MQTT.Topic+"/"+"/est_battery_range_km" {
+	if topic != config.MQTT.Topic+"/est_battery_range_km" {
 		return
 	}
 
@@ -253,7 +253,7 @@ func checkLowRange(topic string, payload string) {
 
 // checkInteriorTemp checks for high interior temperature.
 func checkInteriorTemp(topic string, payload string) {
-	if topic != config.MQTT.Topic+"/"+"/inside_temp" {
+	if topic != config.MQTT.Topic+"/inside_temp" {
 		return
 	}
 
@@ -320,22 +320,22 @@ func checkTpms(topic string, payload string) {
 
 	pressures := make(map[string]float64)
 	var parseErr error
-	pressures["fl"], parseErr = strconv.ParseFloat(state.TPMSData[config.MQTT.Topic+"/"+"/tpms_pressure_fl"], 64)
+	pressures["fl"], parseErr = strconv.ParseFloat(state.TPMSData[config.MQTT.Topic+"/tpms_pressure_fl"], 64)
 	if parseErr != nil {
 		log.Printf("Error parsing TPMS FL pressure: %v", parseErr)
 		return
 	}
-	pressures["fr"], parseErr = strconv.ParseFloat(state.TPMSData[config.MQTT.Topic+"/"+"/tpms_pressure_fr"], 64)
+	pressures["fr"], parseErr = strconv.ParseFloat(state.TPMSData[config.MQTT.Topic+"/tpms_pressure_fr"], 64)
 	if parseErr != nil {
 		log.Printf("Error parsing TPMS FR pressure: %v", parseErr)
 		return
 	}
-	pressures["rl"], parseErr = strconv.ParseFloat(state.TPMSData[config.MQTT.Topic+"/"+"/tpms_pressure_rl"], 64)
+	pressures["rl"], parseErr = strconv.ParseFloat(state.TPMSData[config.MQTT.Topic+"/tpms_pressure_rl"], 64)
 	if parseErr != nil {
 		log.Printf("Error parsing TPMS RL pressure: %v", parseErr)
 		return
 	}
-	pressures["rr"], parseErr = strconv.ParseFloat(state.TPMSData[config.MQTT.Topic+"/"+"/tpms_pressure_rr"], 64)
+	pressures["rr"], parseErr = strconv.ParseFloat(state.TPMSData[config.MQTT.Topic+"/tpms_pressure_rr"], 64)
 	if parseErr != nil {
 		log.Printf("Error parsing TPMS RR pressure: %v", parseErr)
 		return
