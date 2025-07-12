@@ -1,6 +1,7 @@
 .PHONY: build test test-coverage test-short test-integration test-unit docker clean
 
 BUILD_OUTPUT=dist/teslakit
+DOCKER_BUILD_CMD=docker build -t teslakit .
 
 build:
 	rm -f $(BUILD_OUTPUT)
@@ -10,7 +11,11 @@ test:
 	go test -v ./...
 
 docker:
-	docker build -t teslakit .
+	$(DOCKER_BUILD_CMD)
+
+dockerpush:
+	DOCKER_HOST=ssh://vostro430 $(DOCKER_BUILD_CMD)
+
 
 clean:
 	rm -f $(BUILD_OUTPUT)
