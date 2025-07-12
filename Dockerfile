@@ -5,7 +5,9 @@ WORKDIR /app
 COPY go.mod go.sum ./
 RUN go mod download
 
-COPY *.go Makefile ./
+COPY main.go Makefile ./
+COPY handlers/ handlers/
+COPY pkg/types/ pkg/types/
 RUN make build
 
 ###
