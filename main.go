@@ -81,6 +81,7 @@ func init() {
 	config.Email.SMTPPort = getEnvAsInt("EMAIL_SMTP_PORT", 587)
 	config.Email.SMTPUsername = getEnvAsString("EMAIL_SMTP_USERNAME", "")
 	config.Email.SMTPPassword = getEnvAsString("EMAIL_SMTP_PASSWORD", "")
+	config.Email.SMTPHost = getEnvAsString("EMAIL_SMTP_HOST", "")
 	config.Email.From = getEnvAsString("EMAIL_FROM", "")
 	config.Email.To = getEnvAsString("EMAIL_TO", "")
 	config.Alerts.Range.ThresholdKm = getEnvAsInt("ALERT_RANGE_THRESHOLD_KM", 100)
@@ -183,10 +184,20 @@ func sendEmailAlert(subject, message string) {
 	log.Printf("Sending email alert: %s", subject)
 
 	// Compose email
-	body := fmt.Sprintf("Subject: %s\r\n\r\n%s", subject, message)
+	body := fmt.Sprintf(
+		"From: %s\r\n"+
+			"To: %s\r\n"+
+			"Subject: %s\r\n\r\n%s",
+		config.Email.From,
+		config.Email.To,
+		subject,
+		message)
 
 	// SMTP authentication
-	auth := smtp.PlainAuth("", config.Email.SMTPUsername, config.Email.SMTPPassword, config.Email.SMTPHost)
+	var auth smtp.Auth
+	if config.Email.SMTPUsername != "" && config.Email.SMTPPassword != "" {
+		auth = smtp.PlainAuth("", config.Email.SMTPUsername, config.Email.SMTPPassword, config.Email.SMTPHost)
+	}
 
 	// Send email
 	err := smtp.SendMail(
@@ -231,7 +242,7 @@ func checkLowRange(topic string, payload string) {
 		(state.LastAlerted.Range == nil || *state.LastAlerted.Range-currentRange >= increment) {
 
 		state.LastAlerted.Range = &currentRange
-		currentAlertFunc(fmt.Sprintf("Model X Low Range %.2f KM", currentRange))
+		currentAlertFunc(fmt.Sprintf("Model X Low Range 🪫 %.2f KM", currentRange))
 	}
 }
 
@@ -361,9 +372,6 @@ func main() {
 	opts := mqtt.NewClientOptions().AddBroker(config.MQTT.BrokerURL).SetClientID("go-mqtt-client")
 	opts.SetUsername(config.MQTT.Username)
 	opts.SetPassword(config.MQTT.Password)
-	opts.SetDefaultPublishHandler(func(client mqtt.Client, msg mqtt.Message) {
-		handleMqttMessage(msg.Topic(), string(msg.Payload()))
-	})
 
 	client := mqtt.NewClient(opts)
 	if token := client.Connect(); token.Wait() && token.Error() != nil {
@@ -372,7 +380,10 @@ func main() {
 
 	log.Println("Connected to MQTT broker.")
 
-	if token := client.Subscribe(config.MQTT.Topic, 0, nil); token.Wait() && token.Error() != nil {
+	if token := client.Subscribe(config.MQTT.Topic, 0, func(client mqtt.Client, msg mqtt.Message) {
+		log.Printf("MQTT message received: Topic=%s, Payload=%s", msg.Topic(), string(msg.Payload()))
+		handleMqttMessage(msg.Topic(), string(msg.Payload()))
+	}); token.Wait() && token.Error() != nil {
 		log.Fatalf("Failed to subscribe to topic %s: %v", config.MQTT.Topic, token.Error())
 	}
 
