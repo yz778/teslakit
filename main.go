@@ -10,12 +10,15 @@ import (
 	"net/http"
 	"net/smtp"
 	"os"
+	"os/signal"
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	mqtt "github.com/eclipse/paho.mqtt.golang"
+	"github.com/google/uuid"
 	"github.com/joho/godotenv"
 )
 
@@ -23,6 +26,7 @@ import (
 type Config struct {
 	MQTT struct {
 		BrokerURL string
+		ClientID  string
 		Topic     string
 		Username  string
 		Password  string
@@ -74,7 +78,8 @@ func init() {
 	}
 
 	config.MQTT.BrokerURL = getEnvAsString("MQTT_BROKER_URL", "")
-	config.MQTT.Topic = getEnvAsString("MQTT_TOPIC", "teslamate/cars/1/#")
+	config.MQTT.ClientID = uuid.New().String()
+	config.MQTT.Topic = getEnvAsString("MQTT_TOPIC", "teslamate/cars/1")
 	config.MQTT.Username = getEnvAsString("MQTT_USERNAME", "")
 	config.MQTT.Password = getEnvAsString("MQTT_PASSWORD", "")
 	config.Slack.WebhookURL = getEnvAsString("SLACK_WEBHOOK_URL", "")
@@ -222,7 +227,7 @@ type HandlerFunc func(topic string, payload string)
 var HANDLERS []HandlerFunc
 
 func checkLowRange(topic string, payload string) {
-	if topic != "teslamate/cars/1/est_battery_range_km" {
+	if topic != config.MQTT.Topic+"/"+"/est_battery_range_km" {
 		return
 	}
 
@@ -248,7 +253,7 @@ func checkLowRange(topic string, payload string) {
 
 // checkInteriorTemp checks for high interior temperature.
 func checkInteriorTemp(topic string, payload string) {
-	if topic != "teslamate/cars/1/inside_temp" {
+	if topic != config.MQTT.Topic+"/"+"/inside_temp" {
 		return
 	}
 
@@ -275,14 +280,14 @@ func checkInteriorTemp(topic string, payload string) {
 // checkTpms checks for low tire pressure and significant deviation.
 func checkTpms(topic string, payload string) {
 	TPMS_TOPICS := []string{
-		"teslamate/cars/1/tpms_soft_warning_fl",
-		"teslamate/cars/1/tpms_soft_warning_rl",
-		"teslamate/cars/1/tpms_soft_warning_fr",
-		"teslamate/cars/1/tpms_soft_warning_rr",
-		"teslamate/cars/1/tpms_pressure_fl",
-		"teslamate/cars/1/tpms_pressure_rl",
-		"teslamate/cars/1/tpms_pressure_fr",
-		"teslamate/cars/1/tpms_pressure_rr",
+		config.MQTT.Topic + "/" + "/tpms_soft_warning_fl",
+		config.MQTT.Topic + "/" + "/tpms_soft_warning_rl",
+		config.MQTT.Topic + "/" + "/tpms_soft_warning_fr",
+		config.MQTT.Topic + "/" + "/tpms_soft_warning_rr",
+		config.MQTT.Topic + "/" + "/tpms_pressure_fl",
+		config.MQTT.Topic + "/" + "/tpms_pressure_rl",
+		config.MQTT.Topic + "/" + "/tpms_pressure_fr",
+		config.MQTT.Topic + "/" + "/tpms_pressure_rr",
 	}
 
 	isTPMSTopic := false
@@ -315,22 +320,22 @@ func checkTpms(topic string, payload string) {
 
 	pressures := make(map[string]float64)
 	var parseErr error
-	pressures["fl"], parseErr = strconv.ParseFloat(state.TPMSData["teslamate/cars/1/tpms_pressure_fl"], 64)
+	pressures["fl"], parseErr = strconv.ParseFloat(state.TPMSData[config.MQTT.Topic+"/"+"/tpms_pressure_fl"], 64)
 	if parseErr != nil {
 		log.Printf("Error parsing TPMS FL pressure: %v", parseErr)
 		return
 	}
-	pressures["fr"], parseErr = strconv.ParseFloat(state.TPMSData["teslamate/cars/1/tpms_pressure_fr"], 64)
+	pressures["fr"], parseErr = strconv.ParseFloat(state.TPMSData[config.MQTT.Topic+"/"+"/tpms_pressure_fr"], 64)
 	if parseErr != nil {
 		log.Printf("Error parsing TPMS FR pressure: %v", parseErr)
 		return
 	}
-	pressures["rl"], parseErr = strconv.ParseFloat(state.TPMSData["teslamate/cars/1/tpms_pressure_rl"], 64)
+	pressures["rl"], parseErr = strconv.ParseFloat(state.TPMSData[config.MQTT.Topic+"/"+"/tpms_pressure_rl"], 64)
 	if parseErr != nil {
 		log.Printf("Error parsing TPMS RL pressure: %v", parseErr)
 		return
 	}
-	pressures["rr"], parseErr = strconv.ParseFloat(state.TPMSData["teslamate/cars/1/tpms_pressure_rr"], 64)
+	pressures["rr"], parseErr = strconv.ParseFloat(state.TPMSData[config.MQTT.Topic+"/"+"/tpms_pressure_rr"], 64)
 	if parseErr != nil {
 		log.Printf("Error parsing TPMS RR pressure: %v", parseErr)
 		return
@@ -367,18 +372,24 @@ func checkTpms(topic string, payload string) {
 }
 
 func main() {
-	log.Println(fmt.Sprintf("Connecting to MQTT broker %s", config.MQTT.BrokerURL))
-
-	opts := mqtt.NewClientOptions().AddBroker(config.MQTT.BrokerURL).SetClientID("go-mqtt-client")
+	log.Printf("Connecting to %s as %s", config.MQTT.BrokerURL, config.MQTT.ClientID)
+	opts := mqtt.NewClientOptions().AddBroker(config.MQTT.BrokerURL).SetClientID(config.MQTT.ClientID)
 	opts.SetUsername(config.MQTT.Username)
 	opts.SetPassword(config.MQTT.Password)
 
-	client := mqtt.NewClient(opts)
-	if token := client.Connect(); token.Wait() && token.Error() != nil {
-		log.Fatalf("Failed to connect to MQTT broker: %v", token.Error())
+	var client mqtt.Client
+	for {
+		client = mqtt.NewClient(opts)
+		token := client.Connect()
+		if token.Wait() && token.Error() == nil {
+			log.Printf("Connected to MQTT broker")
+			break
+		}
+		log.Printf("Failed to connect: %v. Retrying in 5 seconds...", token.Error())
+		time.Sleep(5 * time.Second)
 	}
 
-	if token := client.Subscribe(config.MQTT.Topic, 0, func(client mqtt.Client, msg mqtt.Message) {
+	if token := client.Subscribe(config.MQTT.Topic+"/#", 0, func(client mqtt.Client, msg mqtt.Message) {
 		log.Printf("MQTT message received: Topic=%s, Payload=%s", msg.Topic(), string(msg.Payload()))
 		handleMqttMessage(msg.Topic(), string(msg.Payload()))
 	}); token.Wait() && token.Error() != nil {
@@ -387,8 +398,15 @@ func main() {
 
 	log.Printf("Subscribed to topic: %s", config.MQTT.Topic)
 
-	// Keep the application running
-	select {}
+	// Setup signal channel to listen for termination signals
+	sigs := make(chan os.Signal, 1)
+	signal.Notify(sigs, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
+
+	// Wait for signal - this blocks the main goroutine
+	sig := <-sigs
+	log.Printf("Received signal %s, disconnecting MQTT client...", sig)
+	client.Disconnect(250) // Wait 250ms for pending work
+	log.Printf("MQTT client disconnected, exiting...")
 }
 
 // handleMqttMessage processes incoming MQTT messages.

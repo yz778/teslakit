@@ -8,11 +8,12 @@ exclude_dir = ["dist", "tmp"]
 exclude_regex = ["_test.go"]
 full_bin = "./dist/teslakit"
 include_ext = ["go"]
-kill_delay = 500
+send_interrupt = true
+kill_delay = 100
 
 [misc]
 clean_on_exit = true
 
 [screen]
-clear_on_rebuild = false
+clear_on_rebuild = true
 keep_scroll = true
