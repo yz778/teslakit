@@ -6,70 +6,24 @@ import (
 	"fmt"
 	"io"
 	"log"
-	"math"
 	"net/http"
 	"net/smtp"
 	"os"
 	"os/signal"
 	"strconv"
-	"strings"
-	"sync"
 	"syscall"
 	"time"
+
+	"teslakit/handlers"
+	"teslakit/pkg/types"
 
 	mqtt "github.com/eclipse/paho.mqtt.golang"
 	"github.com/google/uuid"
 	"github.com/joho/godotenv"
 )
 
-// Config holds all application settings.
-type Config struct {
-	MQTT struct {
-		BrokerURL string
-		ClientID  string
-		Topic     string
-		Username  string
-		Password  string
-	}
-	Slack struct {
-		WebhookURL string
-	}
-	Email struct {
-		SMTPHost     string
-		SMTPPort     int
-		SMTPUsername string
-		SMTPPassword string
-		From         string
-		To           string
-	}
-	Alerts struct {
-		Range struct {
-			ThresholdKm int
-			Increment   int
-		}
-		InteriorTemp struct {
-			ThresholdC int
-			Increment  int
-		}
-		TPMS struct {
-			LowPressureBar float64
-			DeviationBar   float64
-		}
-	}
-}
-
-type State struct {
-	mu          sync.Mutex
-	LastAlerted struct {
-		Range      *float64
-		InsideTemp *float64
-	}
-	TPMSData map[string]string
-}
-
 var (
-	config Config
-	state  State
+	config types.Config
 )
 
 func init() {
@@ -95,17 +49,6 @@ func init() {
 	config.Alerts.InteriorTemp.Increment = getEnvAsInt("ALERT_INTERIOR_TEMP_INCREMENT", 2)
 	config.Alerts.TPMS.LowPressureBar = getEnvAsFloat("ALERT_TPMS_LOW_PRESSURE_BAR", 2.75)
 	config.Alerts.TPMS.DeviationBar = getEnvAsFloat("ALERT_TPMS_DEVIATION_BAR", 0.2)
-
-	// Initialize state
-	state.TPMSData = make(map[string]string)
-	resetState()
-
-	// Register handlers
-	HANDLERS = []HandlerFunc{
-		checkLowRange,
-		checkInteriorTemp,
-		checkTpms,
-	}
 }
 
 func getEnvAsString(key string, defaultValue string) string {
@@ -131,15 +74,6 @@ func getEnvAsFloat(key string, defaultValue float64) float64 {
 		}
 	}
 	return defaultValue
-}
-
-// resetState resets the in-memory state.
-func resetState() {
-	state.mu.Lock()
-	defer state.mu.Unlock()
-	state.LastAlerted.Range = nil
-	state.LastAlerted.InsideTemp = nil
-	state.TPMSData = make(map[string]string) // Clear TPMS data
 }
 
 // sendSlackAlert sends a message to Slack.
@@ -220,157 +154,6 @@ func sendEmailAlert(subject, message string) {
 	}
 }
 
-// HandlerFunc defines the signature for MQTT message handlers.
-type HandlerFunc func(topic string, payload string)
-
-// HANDLERS is a slice of all alert functions.
-var HANDLERS []HandlerFunc
-
-func checkLowRange(topic string, payload string) {
-	if topic != config.MQTT.Topic+"/est_battery_range_km" {
-		return
-	}
-
-	currentRange, err := strconv.ParseFloat(payload, 64)
-	if err != nil {
-		log.Printf("Failed to parse current range: %v", err)
-		return
-	}
-
-	thresholdKm := float64(config.Alerts.Range.ThresholdKm)
-	increment := float64(config.Alerts.Range.Increment)
-
-	state.mu.Lock()
-	defer state.mu.Unlock()
-
-	if currentRange < thresholdKm &&
-		(state.LastAlerted.Range == nil || *state.LastAlerted.Range-currentRange >= increment) {
-
-		state.LastAlerted.Range = &currentRange
-		currentAlertFunc(fmt.Sprintf("Model X Low Range 🪫 %.2f KM", currentRange))
-	}
-}
-
-// checkInteriorTemp checks for high interior temperature.
-func checkInteriorTemp(topic string, payload string) {
-	if topic != config.MQTT.Topic+"/inside_temp" {
-		return
-	}
-
-	currentTemp, err := strconv.ParseFloat(payload, 64)
-	if err != nil {
-		log.Printf("Failed to parse current interior temperature: %v", err)
-		return
-	}
-
-	thresholdC := float64(config.Alerts.InteriorTemp.ThresholdC)
-	increment := float64(config.Alerts.InteriorTemp.Increment)
-
-	state.mu.Lock()
-	defer state.mu.Unlock()
-
-	if currentTemp > thresholdC &&
-		(state.LastAlerted.InsideTemp == nil || currentTemp-*state.LastAlerted.InsideTemp >= increment) {
-
-		state.LastAlerted.InsideTemp = &currentTemp
-		currentAlertFunc(fmt.Sprintf("Model X Interior Temperature 🤒 %.2f C", currentTemp))
-	}
-}
-
-// checkTpms checks for low tire pressure and significant deviation.
-func checkTpms(topic string, payload string) {
-	TPMS_TOPICS := []string{
-		config.MQTT.Topic + "/" + "/tpms_soft_warning_fl",
-		config.MQTT.Topic + "/" + "/tpms_soft_warning_rl",
-		config.MQTT.Topic + "/" + "/tpms_soft_warning_fr",
-		config.MQTT.Topic + "/" + "/tpms_soft_warning_rr",
-		config.MQTT.Topic + "/" + "/tpms_pressure_fl",
-		config.MQTT.Topic + "/" + "/tpms_pressure_rl",
-		config.MQTT.Topic + "/" + "/tpms_pressure_fr",
-		config.MQTT.Topic + "/" + "/tpms_pressure_rr",
-	}
-
-	isTPMSTopic := false
-	for _, t := range TPMS_TOPICS {
-		if topic == t {
-			isTPMSTopic = true
-			break
-		}
-	}
-	if !isTPMSTopic {
-		return
-	}
-
-	state.mu.Lock()
-	defer state.mu.Unlock()
-
-	state.TPMSData[topic] = payload
-
-	hasAllData := true
-	for _, t := range TPMS_TOPICS {
-		if state.TPMSData[t] == "" {
-			hasAllData = false
-			break
-		}
-	}
-
-	if !hasAllData {
-		return
-	}
-
-	pressures := make(map[string]float64)
-	var parseErr error
-	pressures["fl"], parseErr = strconv.ParseFloat(state.TPMSData[config.MQTT.Topic+"/tpms_pressure_fl"], 64)
-	if parseErr != nil {
-		log.Printf("Error parsing TPMS FL pressure: %v", parseErr)
-		return
-	}
-	pressures["fr"], parseErr = strconv.ParseFloat(state.TPMSData[config.MQTT.Topic+"/tpms_pressure_fr"], 64)
-	if parseErr != nil {
-		log.Printf("Error parsing TPMS FR pressure: %v", parseErr)
-		return
-	}
-	pressures["rl"], parseErr = strconv.ParseFloat(state.TPMSData[config.MQTT.Topic+"/tpms_pressure_rl"], 64)
-	if parseErr != nil {
-		log.Printf("Error parsing TPMS RL pressure: %v", parseErr)
-		return
-	}
-	pressures["rr"], parseErr = strconv.ParseFloat(state.TPMSData[config.MQTT.Topic+"/tpms_pressure_rr"], 64)
-	if parseErr != nil {
-		log.Printf("Error parsing TPMS RR pressure: %v", parseErr)
-		return
-	}
-
-	tireNames := map[string]string{"fl": "Front Left", "fr": "Front Right", "rl": "Rear Left", "rr": "Rear Right"}
-
-	var alertReasons []string
-
-	// Check 1: Absolute Low Pressure
-	for tire, pressure := range pressures {
-		if pressure < config.Alerts.TPMS.LowPressureBar {
-			alertReasons = append(alertReasons, fmt.Sprintf("Low Pressure: %s is at %.2f BAR.", tireNames[tire], pressure))
-		}
-	}
-
-	// Check 2: Significant Deviation from Average
-	sum := 0.0
-	for _, p := range pressures {
-		sum += p
-	}
-	avg := sum / float64(len(pressures))
-
-	for tire, pressure := range pressures {
-		if math.Abs(pressure-avg) > config.Alerts.TPMS.DeviationBar {
-			alertReasons = append(alertReasons, fmt.Sprintf("Pressure Deviation: %s (%.2f BAR) vs avg (%.2f BAR).", tireNames[tire], pressure, avg))
-		}
-	}
-
-	if len(alertReasons) > 0 {
-		currentAlertFunc(fmt.Sprintf("Model X TPMS Alert ⚠️\n- %s", strings.Join(alertReasons, "\n- ")))
-		resetState()
-	}
-}
-
 func main() {
 	log.Printf("Connecting to %s as %s", config.MQTT.BrokerURL, config.MQTT.ClientID)
 	opts := mqtt.NewClientOptions().AddBroker(config.MQTT.BrokerURL).SetClientID(config.MQTT.ClientID)
@@ -387,6 +170,25 @@ func main() {
 		}
 		log.Printf("Failed to connect: %v. Retrying in 5 seconds...", token.Error())
 		time.Sleep(5 * time.Second)
+	}
+
+	sharedDeps := &handlers.SharedDependencies{
+		Config:    &config,
+		AlertFunc: alertAll,
+	}
+
+	// Create handler instances
+	allHandlers := []handlers.Handler{
+		handlers.NewRangeHandler(sharedDeps),
+		handlers.NewInteriorTempHandler(sharedDeps),
+		handlers.NewTPMSHandler(sharedDeps),
+	}
+
+	// The handleMqttMessage function now uses the new slice
+	handleMqttMessage := func(topic string, payload string) {
+		for _, handler := range allHandlers {
+			handler.Handle(topic, payload)
+		}
 	}
 
 	if token := client.Subscribe(config.MQTT.Topic+"/#", 0, func(client mqtt.Client, msg mqtt.Message) {
@@ -407,13 +209,6 @@ func main() {
 	log.Printf("Received signal %s, disconnecting MQTT client...", sig)
 	client.Disconnect(250) // Wait 250ms for pending work
 	log.Printf("MQTT client disconnected, exiting...")
-}
-
-// handleMqttMessage processes incoming MQTT messages.
-func handleMqttMessage(topic string, payload string) {
-	for _, handler := range HANDLERS {
-		handler(topic, payload)
-	}
 }
 
 // alertFunc is a function type for sending alerts

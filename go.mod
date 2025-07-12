@@ -1,4 +1,4 @@
-module rewrite
+module teslakit
 
 go 1.24.5
 
