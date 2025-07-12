@@ -69,8 +69,8 @@ var (
 )
 
 func init() {
-	if err := godotenv.Load(); err != nil {
-		log.Println("No .env file found or error loading .env file:", err)
+	if err := godotenv.Load(); err == nil {
+		log.Println("Loading .env file")
 	}
 
 	config.MQTT.BrokerURL = getEnvAsString("MQTT_BROKER_URL", "")
@@ -367,7 +367,7 @@ func checkTpms(topic string, payload string) {
 }
 
 func main() {
-	log.Println("Connecting to MQTT broker...")
+	log.Println(fmt.Sprintf("Connecting to MQTT broker %s", config.MQTT.BrokerURL))
 
 	opts := mqtt.NewClientOptions().AddBroker(config.MQTT.BrokerURL).SetClientID("go-mqtt-client")
 	opts.SetUsername(config.MQTT.Username)
@@ -377,8 +377,6 @@ func main() {
 	if token := client.Connect(); token.Wait() && token.Error() != nil {
 		log.Fatalf("Failed to connect to MQTT broker: %v", token.Error())
 	}
-
-	log.Println("Connected to MQTT broker.")
 
 	if token := client.Subscribe(config.MQTT.Topic, 0, func(client mqtt.Client, msg mqtt.Message) {
 		log.Printf("MQTT message received: Topic=%s, Payload=%s", msg.Topic(), string(msg.Payload()))
