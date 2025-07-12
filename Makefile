@@ -1,0 +1,16 @@
+.PHONY: build test test-coverage test-short test-integration test-unit docker clean
+
+BUILD_OUTPUT=dist/teslakit
+
+build:
+	rm -f $(BUILD_OUTPUT)
+	CGO_ENABLED=0 GOOS=$(shell go env GOOS) GOARCH=$(shell go env GOARCH) go build -o $(BUILD_OUTPUT)
+
+test:
+	go test -v ./...
+
+docker:
+	docker build -t teslakit .
+
+clean:
+	rm -f $(BUILD_OUTPUT)
