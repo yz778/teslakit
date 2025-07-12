@@ -27,14 +27,14 @@ func NewTPMSHandler(deps *SharedDependencies) *TPMSHandler {
 // Handle processes MQTT messages for TPMS alerts.
 func (h *TPMSHandler) Handle(topic string, payload string) {
 	TPMS_TOPICS := []string{
-		h.deps.Config.MQTT.Topic + "/" + "/tpms_soft_warning_fl",
-		h.deps.Config.MQTT.Topic + "/" + "/tpms_soft_warning_rl",
-		h.deps.Config.MQTT.Topic + "/" + "/tpms_soft_warning_fr",
-		h.deps.Config.MQTT.Topic + "/" + "/tpms_soft_warning_rr",
-		h.deps.Config.MQTT.Topic + "/" + "/tpms_pressure_fl",
-		h.deps.Config.MQTT.Topic + "/" + "/tpms_pressure_rl",
-		h.deps.Config.MQTT.Topic + "/" + "/tpms_pressure_fr",
-		h.deps.Config.MQTT.Topic + "/" + "/tpms_pressure_rr",
+		h.deps.Config.MQTT.Topic + "/tpms_soft_warning_fl",
+		h.deps.Config.MQTT.Topic + "/tpms_soft_warning_rl",
+		h.deps.Config.MQTT.Topic + "/tpms_soft_warning_fr",
+		h.deps.Config.MQTT.Topic + "/tpms_soft_warning_rr",
+		h.deps.Config.MQTT.Topic + "/tpms_pressure_fl",
+		h.deps.Config.MQTT.Topic + "/tpms_pressure_rl",
+		h.deps.Config.MQTT.Topic + "/tpms_pressure_fr",
+		h.deps.Config.MQTT.Topic + "/tpms_pressure_rr",
 	}
 
 	isTPMSTopic := false
