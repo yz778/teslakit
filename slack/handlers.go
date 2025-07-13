@@ -284,12 +284,6 @@ func (h *TeslaDataHandler) getReverseGeo(lat, lon float64) string {
 	return fmt.Sprintf("%.6f, %.6f", lat, lon)
 }
 
-// UpdateVehicleData updates the cached vehicle data (deprecated - data is now updated via MQTT handlers)
-func (h *TeslaDataHandler) UpdateVehicleData(data *VehicleData) {
-	// This method is now deprecated as data is updated directly via MQTT handlers
-	// Keeping for backward compatibility
-}
-
 // GetLatestVehicleData returns the latest cached vehicle data
 func (h *TeslaDataHandler) GetLatestVehicleData() *VehicleData {
 	return h.vehicleDataStore.GetVehicleData()
