@@ -10,67 +10,67 @@ import (
 // VehicleData represents Tesla vehicle data structure
 type VehicleData struct {
 	// Basic vehicle info
-	DisplayName    string  `json:"display_name"`
-	Model          string  `json:"model"`
-	Version        string  `json:"version"`
-	TrimBadging    string  `json:"trim_badging"`
-	ExteriorColor  string  `json:"exterior_color"`
-	SpoilerType    string  `json:"spoiler_type"`
-	WheelType      string  `json:"wheel_type"`
-	
+	DisplayName   string `json:"display_name"`
+	Model         string `json:"model"`
+	Version       string `json:"version"`
+	TrimBadging   string `json:"trim_badging"`
+	ExteriorColor string `json:"exterior_color"`
+	SpoilerType   string `json:"spoiler_type"`
+	WheelType     string `json:"wheel_type"`
+
 	// Battery and charging
-	BatteryLevel        int     `json:"battery_level"`
-	UsableBatteryLevel  int     `json:"usable_battery_level"`
-	EstRange            float64 `json:"est_battery_range_km"`
-	IdealBatteryRange   float64 `json:"ideal_battery_range_km"`
-	RatedBatteryRange   float64 `json:"rated_battery_range_km"`
-	ChargeState         string  `json:"charging_state"`
-	ChargeLimitSoc      int     `json:"charge_limit_soc"`
-	ChargeCurrentReq    int     `json:"charge_current_request"`
-	ChargeCurrentReqMax int     `json:"charge_current_request_max"`
-	ChargeEnergyAdded   float64 `json:"charge_energy_added"`
-	TimeToFullCharge    float64 `json:"time_to_full_charge"`
-	ChargerActualCurrent int    `json:"charger_actual_current"`
-	ChargerPower        int     `json:"charger_power"`
-	ChargerVoltage      int     `json:"charger_voltage"`
-	PluggedIn           bool    `json:"plugged_in"`
-	ChargePortDoorOpen  bool    `json:"charge_port_door_open"`
-	
+	BatteryLevel         int     `json:"battery_level"`
+	UsableBatteryLevel   int     `json:"usable_battery_level"`
+	EstRange             float64 `json:"est_battery_range_km"`
+	IdealBatteryRange    float64 `json:"ideal_battery_range_km"`
+	RatedBatteryRange    float64 `json:"rated_battery_range_km"`
+	ChargeState          string  `json:"charging_state"`
+	ChargeLimitSoc       int     `json:"charge_limit_soc"`
+	ChargeCurrentReq     int     `json:"charge_current_request"`
+	ChargeCurrentReqMax  int     `json:"charge_current_request_max"`
+	ChargeEnergyAdded    float64 `json:"charge_energy_added"`
+	TimeToFullCharge     float64 `json:"time_to_full_charge"`
+	ChargerActualCurrent int     `json:"charger_actual_current"`
+	ChargerPower         int     `json:"charger_power"`
+	ChargerVoltage       int     `json:"charger_voltage"`
+	PluggedIn            bool    `json:"plugged_in"`
+	ChargePortDoorOpen   bool    `json:"charge_port_door_open"`
+
 	// Temperature and climate
-	InteriorTemp        float64 `json:"inside_temp"`
-	ExteriorTemp        float64 `json:"outside_temp"`
-	ClimateKeeperMode   string  `json:"climate_keeper_mode"`
-	IsClimateOn         bool    `json:"is_climate_on"`
-	IsPreconditioning   bool    `json:"is_preconditioning"`
-	
+	InteriorTemp      float64 `json:"inside_temp"`
+	ExteriorTemp      float64 `json:"outside_temp"`
+	ClimateKeeperMode string  `json:"climate_keeper_mode"`
+	IsClimateOn       bool    `json:"is_climate_on"`
+	IsPreconditioning bool    `json:"is_preconditioning"`
+
 	// TPMS
-	TirePressureFL     float64 `json:"tpms_pressure_fl"`
-	TirePressureFR     float64 `json:"tpms_pressure_fr"`
-	TirePressureRL     float64 `json:"tpms_pressure_rl"`
-	TirePressureRR     float64 `json:"tpms_pressure_rr"`
-	TpmsSoftWarningFL  bool    `json:"tpms_soft_warning_fl"`
-	TpmsSoftWarningFR  bool    `json:"tpms_soft_warning_fr"`
-	TpmsSoftWarningRL  bool    `json:"tpms_soft_warning_rl"`
-	TpmsSoftWarningRR  bool    `json:"tpms_soft_warning_rr"`
-	
+	TirePressureFL    float64 `json:"tpms_pressure_fl"`
+	TirePressureFR    float64 `json:"tpms_pressure_fr"`
+	TirePressureRL    float64 `json:"tpms_pressure_rl"`
+	TirePressureRR    float64 `json:"tpms_pressure_rr"`
+	TpmsSoftWarningFL bool    `json:"tpms_soft_warning_fl"`
+	TpmsSoftWarningFR bool    `json:"tpms_soft_warning_fr"`
+	TpmsSoftWarningRL bool    `json:"tpms_soft_warning_rl"`
+	TpmsSoftWarningRR bool    `json:"tpms_soft_warning_rr"`
+
 	// Location and movement
-	Latitude    float64 `json:"latitude"`
-	Longitude   float64 `json:"longitude"`
-	Elevation   float64 `json:"elevation"`
-	Speed       float64 `json:"speed"`
-	Power       float64 `json:"power"`
-	Heading     int     `json:"heading"`
-	ShiftState  string  `json:"shift_state"`
-	Odometer    float64 `json:"odometer"`
-	
+	Latitude   float64 `json:"latitude"`
+	Longitude  float64 `json:"longitude"`
+	Elevation  float64 `json:"elevation"`
+	Speed      float64 `json:"speed"`
+	Power      float64 `json:"power"`
+	Heading    int     `json:"heading"`
+	ShiftState string  `json:"shift_state"`
+	Odometer   float64 `json:"odometer"`
+
 	// Vehicle state and security
-	State               string `json:"state"`
-	Healthy             bool   `json:"healthy"`
-	Locked              bool   `json:"locked"`
-	IsUserPresent       bool   `json:"is_user_present"`
-	CenterDisplayState  int    `json:"center_display_state"`
-	UpdateAvailable     bool   `json:"update_available"`
-	
+	State              string `json:"state"`
+	Healthy            bool   `json:"healthy"`
+	Locked             bool   `json:"locked"`
+	IsUserPresent      bool   `json:"is_user_present"`
+	CenterDisplayState int    `json:"center_display_state"`
+	UpdateAvailable    bool   `json:"update_available"`
+
 	// Doors and openings
 	DriverFrontDoorOpen    bool `json:"driver_front_door_open"`
 	DriverRearDoorOpen     bool `json:"driver_rear_door_open"`
@@ -80,7 +80,7 @@ type VehicleData struct {
 	FrunkOpen              bool `json:"frunk_open"`
 	TrunkOpen              bool `json:"trunk_open"`
 	WindowsOpen            bool `json:"windows_open"`
-	
+
 	// Metadata
 	Since       string    `json:"since"`
 	Timestamp   string    `json:"timestamp"`
@@ -325,7 +325,7 @@ func (vds *VehicleDataStore) GetVehicleData() *VehicleData {
 // GetOpeningsStatus returns a summary of open doors, windows, frunk, trunk
 func (vd *VehicleData) GetOpeningsStatus() string {
 	var openings []string
-	
+
 	if vd.DriverFrontDoorOpen {
 		openings = append(openings, "Driver Front Door")
 	}
@@ -350,18 +350,18 @@ func (vd *VehicleData) GetOpeningsStatus() string {
 	if vd.ChargePortDoorOpen {
 		openings = append(openings, "Charge Port")
 	}
-	
+
 	if len(openings) == 0 {
 		return "All closed"
 	}
-	
+
 	return strings.Join(openings, ", ") + " open"
 }
 
 // GetSecurityStatus returns security-related status
 func (vd *VehicleData) GetSecurityStatus() string {
 	var status []string
-	
+
 	if !vd.Locked {
 		status = append(status, "Unlocked")
 	}
@@ -374,11 +374,11 @@ func (vd *VehicleData) GetSecurityStatus() string {
 	if vd.UpdateAvailable {
 		status = append(status, "Update available")
 	}
-	
+
 	if len(status) == 0 {
 		return "Secure"
 	}
-	
+
 	return strings.Join(status, " • ")
 }
 
@@ -387,13 +387,13 @@ func (vd *VehicleData) GetChargingInsights() string {
 	if vd.ChargeState == "Disconnected" && !vd.PluggedIn {
 		return ""
 	}
-	
+
 	var insights []string
-	
+
 	if vd.PluggedIn && vd.ChargeState == "Disconnected" {
 		insights = append(insights, "Plugged in but not charging")
 	}
-	
+
 	if vd.ChargeState == "Charging" {
 		if vd.ChargerPower > 0 {
 			insights = append(insights, fmt.Sprintf("Charging at %dkW", vd.ChargerPower))
@@ -408,10 +408,10 @@ func (vd *VehicleData) GetChargingInsights() string {
 			}
 		}
 	}
-	
+
 	if len(insights) == 0 {
 		return ""
 	}
-	
+
 	return strings.Join(insights, " • ")
 }
