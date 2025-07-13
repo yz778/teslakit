@@ -113,7 +113,19 @@ func (h *TPMSHandler) Handle(topic string, payload string) {
 	}
 
 	if len(alertReasons) > 0 {
-		h.deps.AlertFunc(fmt.Sprintf("Model X TPMS Alert ⚠️\n- %s", strings.Join(alertReasons, "\n- ")))
+		// Get vehicle data for additional insights
+		vehicleData := h.deps.VehicleDataStore.GetVehicleData()
+		var message string
+		if vehicleData != nil {
+			message = fmt.Sprintf("Model X TPMS Alert ⚠️\n- %s\n• %s\n• %s", 
+				strings.Join(alertReasons, "\n- "),
+				vehicleData.GetOpeningsStatus(),
+				vehicleData.GetSecurityStatus())
+		} else {
+			message = fmt.Sprintf("Model X TPMS Alert ⚠️\n- %s", strings.Join(alertReasons, "\n- "))
+		}
+		
+		h.deps.AlertFunc(message)
 		h.data = make(map[string]string) // Clear TPMS data after alert
 	}
 }

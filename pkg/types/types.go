@@ -14,6 +14,7 @@ type Config struct {
 		BotToken     string
 		AppToken     string
 		AlertChannel string
+		Debug        bool
 	}
 	Email struct {
 		SMTPHost     string

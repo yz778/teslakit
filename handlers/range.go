@@ -10,8 +10,8 @@ import (
 // RangeHandler handles alerts for low battery range.
 type RangeHandler struct {
 	deps        *SharedDependencies
-	lastAlerted *float64 // Internal state for this handler
-	mu          sync.Mutex   // Mutex for this handler's state
+	lastAlerted *float64   // Internal state for this handler
+	mu          sync.Mutex // Mutex for this handler's state
 }
 
 // NewRangeHandler creates a new RangeHandler.
@@ -43,6 +43,23 @@ func (h *RangeHandler) Handle(topic string, payload string) {
 		(h.lastAlerted == nil || *h.lastAlerted-currentRange >= increment) {
 
 		h.lastAlerted = &currentRange
-		h.deps.AlertFunc(fmt.Sprintf("Model X Low Range 🪫 %.2f KM", currentRange))
+
+		// Get vehicle data for additional insights
+		vehicleData := h.deps.VehicleDataStore.GetVehicleData()
+		var message string
+		if vehicleData != nil {
+			message = fmt.Sprintf("Model X Low Range 🪫 %.2f KM\n• %s\n• %s",
+				currentRange,
+				vehicleData.GetOpeningsStatus(),
+				vehicleData.GetSecurityStatus())
+
+			if chargingInfo := vehicleData.GetChargingInsights(); chargingInfo != "" {
+				message += "\n• " + chargingInfo
+			}
+		} else {
+			message = fmt.Sprintf("Model X Low Range 🪫 %.2f KM", currentRange)
+		}
+
+		h.deps.AlertFunc(message)
 	}
 }
