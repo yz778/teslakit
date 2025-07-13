@@ -18,8 +18,9 @@ docker:
 
 dockerpush:
 	DOCKER_HOST=ssh://vostro430 $(DOCKER_BUILD_CMD)
-	touch dist/teslakit/.down
-	touch dist/teslakit/.up
+	touch dist/compose/.down
+	sleep 1
+	touch dist/compose/.up
 
 clean:
 	rm -f $(BUILD_OUTPUT)
