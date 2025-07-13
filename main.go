@@ -218,7 +218,7 @@ func main() {
 	allHandlers := []handlers.Handler{
 		handlers.NewVehicleDataHandler(sharedDeps), // Add this first to capture all data
 		handlers.NewRangeHandler(sharedDeps),
-		handlers.NewInteriorTempHandler(sharedDeps),
+		handlers.NewTemperatureHandler(sharedDeps),
 		handlers.NewTPMSHandler(sharedDeps),
 	}
 

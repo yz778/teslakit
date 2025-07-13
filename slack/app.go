@@ -281,7 +281,7 @@ func (app *SlackApp) sendHelpResponse(channel, threadTs string) {
 			Type: slack.MBTSection,
 			Text: &slack.TextBlockObject{
 				Type: slack.MarkdownType,
-				Text: "• `hello` - Get a friendly greeting\n• `help` - Show this help message\n• `ping` - Check if the bot is responsive\n• `about` - Learn more about this bot\n• `tesla` - Get Tesla vehicle data from TeslaMate",
+				Text: "• `hello` - Get a friendly greeting\n• `help` - Show this help message\n• `ping` - Check if the bot is responsive\n• `about` - Learn more about this bot\n• `tesla` - Get Tesla vehicle data from TeslaMate\n• `tesla help` - Show Tesla-specific commands",
 			},
 		},
 		&slack.DividerBlock{

@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestInteriorTempHandler(t *testing.T) {
+func TestTemperatureHandler(t *testing.T) {
 	// Setup test config
 	config := &types.Config{}
 	config.MQTT.Topic = "teslamate/cars/1"
@@ -18,12 +18,14 @@ func TestInteriorTempHandler(t *testing.T) {
 		alertCalled = true
 	}
 
+	vehicleDataStore := types.NewVehicleDataStore()
 	deps := &SharedDependencies{
-		Config:    config,
-		AlertFunc: testAlertFunc,
+		Config:           config,
+		AlertFunc:        testAlertFunc,
+		VehicleDataStore: vehicleDataStore,
 	}
 
-	handler := NewInteriorTempHandler(deps)
+	handler := NewTemperatureHandler(deps)
 	topic := "teslamate/cars/1/inside_temp"
 
 	t.Run("should not alert if topic is wrong", func(t *testing.T) {

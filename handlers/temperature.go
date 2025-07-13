@@ -7,22 +7,22 @@ import (
 	"sync"
 )
 
-// InteriorTempHandler checks for high interior temperature.
-type InteriorTempHandler struct {
+// TemperatureHandler checks for high interior temperature.
+type TemperatureHandler struct {
 	deps        *SharedDependencies
 	lastAlerted *float64   // Internal state for this handler
 	mu          sync.Mutex // Mutex for this handler's state
 }
 
-// NewInteriorTempHandler creates a new InteriorTempHandler.
-func NewInteriorTempHandler(deps *SharedDependencies) *InteriorTempHandler {
-	return &InteriorTempHandler{
+// NewTemperatureHandler creates a new TemperatureHandler.
+func NewTemperatureHandler(deps *SharedDependencies) *TemperatureHandler {
+	return &TemperatureHandler{
 		deps: deps,
 	}
 }
 
 // Handle processes MQTT messages for interior temperature alerts.
-func (h *InteriorTempHandler) Handle(topic string, payload string) {
+func (h *TemperatureHandler) Handle(topic string, payload string) {
 	if topic != h.deps.Config.MQTT.Topic+"/inside_temp" {
 		return
 	}
