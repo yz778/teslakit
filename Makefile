@@ -10,12 +10,16 @@ build:
 test:
 	go test -v ./...
 
+fmt:
+	go fmt ./...
+
 docker:
 	$(DOCKER_BUILD_CMD)
 
 dockerpush:
 	DOCKER_HOST=ssh://vostro430 $(DOCKER_BUILD_CMD)
-
+	touch dist/teslakit/.down
+	touch dist/teslakit/.up
 
 clean:
 	rm -f $(BUILD_OUTPUT)

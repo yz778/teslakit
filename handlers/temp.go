@@ -10,8 +10,8 @@ import (
 // InteriorTempHandler checks for high interior temperature.
 type InteriorTempHandler struct {
 	deps        *SharedDependencies
-	lastAlerted *float64 // Internal state for this handler
-	mu          sync.Mutex   // Mutex for this handler's state
+	lastAlerted *float64   // Internal state for this handler
+	mu          sync.Mutex // Mutex for this handler's state
 }
 
 // NewInteriorTempHandler creates a new InteriorTempHandler.

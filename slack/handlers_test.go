@@ -1,8 +1,9 @@
 package slack
 
 import (
-	"testing"
+	"strings"
 	"teslakit/pkg/types"
+	"testing"
 )
 
 func TestNewTeslaDataHandler(t *testing.T) {
@@ -59,17 +60,17 @@ func TestFormatVehicleStatus(t *testing.T) {
 	// Test with sample data
 	data := &VehicleData{
 		BatteryLevel:   75,
-		EstRange:      300.5,
-		ChargeState:   "Not charging",
-		InteriorTemp:  22.5,
-		ExteriorTemp:  18.0,
+		EstRange:       300.5,
+		ChargeState:    "Not charging",
+		InteriorTemp:   22.5,
+		ExteriorTemp:   18.0,
 		TirePressureFL: 2.8,
 		TirePressureFR: 2.8,
 		TirePressureRL: 2.7,
 		TirePressureRR: 2.7,
-		ShiftState:    "P",
-		Speed:         0,
-		Timestamp:     "2024-01-01 12:00:00",
+		ShiftState:     "P",
+		Speed:          0,
+		Timestamp:      "2024-01-01 12:00:00",
 	}
 
 	result = handler.FormatVehicleStatus(data)
@@ -84,12 +85,12 @@ func TestFormatVehicleStatus(t *testing.T) {
 		"300.5 km",
 		"22.5°C",
 		"18.0°C",
-		"2.8 bar",
-		"2.7 bar",
+		"2.80 bar",
+		"2.70 bar",
 	}
 
 	for _, expected := range expectedStrings {
-		if !containsSubstring(result, expected) {
+		if !strings.Contains(result, expected) {
 			t.Errorf("Result should contain '%s', got: %s", expected, result)
 		}
 	}
@@ -113,16 +114,16 @@ func TestFormatAlert(t *testing.T) {
 
 	for _, tc := range testCases {
 		result := handler.FormatAlert(tc.alertType, tc.message)
-		
-		if !containsSubstring(result, tc.emoji) {
+
+		if !strings.Contains(result, tc.emoji) {
 			t.Errorf("Alert should contain emoji '%s' for type '%s'", tc.emoji, tc.alertType)
 		}
-		
-		if !containsSubstring(result, tc.title) {
+
+		if !strings.Contains(result, tc.title) {
 			t.Errorf("Alert should contain title '%s' for type '%s'", tc.title, tc.alertType)
 		}
-		
-		if !containsSubstring(result, tc.message) {
+
+		if !strings.Contains(result, tc.message) {
 			t.Errorf("Alert should contain message '%s'", tc.message)
 		}
 	}
@@ -225,7 +226,7 @@ func TestGetVehicleStatusCommand(t *testing.T) {
 	}
 
 	for _, expected := range expectedStrings {
-		if !containsSubstring(result, expected) {
+		if !strings.Contains(result, expected) {
 			t.Errorf("Result should contain '%s'", expected)
 		}
 	}
@@ -242,13 +243,13 @@ func TestHandleTeslaSubcommand(t *testing.T) {
 		{"alerts", "Recent Tesla Alerts"},
 		{"config", "Tesla Monitoring Configuration"},
 		{"help", "Tesla Command Help"},
-		{"", "Tesla Vehicle Status"}, // default case
+		{"", "Tesla Vehicle Status"},        // default case
 		{"unknown", "Tesla Vehicle Status"}, // default case
 	}
 
 	for _, tc := range testCases {
 		result := handler.HandleTeslaSubcommand(tc.subcommand)
-		if !containsSubstring(result, tc.expected) {
+		if !strings.Contains(result, tc.expected) {
 			t.Errorf("Subcommand '%s' should contain '%s'", tc.subcommand, tc.expected)
 		}
 	}

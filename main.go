@@ -167,7 +167,7 @@ func main() {
 
 	// Initialize Slack app
 	slackApp := slack.NewSlackApp(&config)
-	
+
 	// Start Slack app in a goroutine if configured
 	if slackApp != nil {
 		go func() {
@@ -230,10 +230,10 @@ func main() {
 	// Wait for signal - this blocks the main goroutine
 	sig := <-sigs
 	log.Printf("Received signal %s, shutting down...", sig)
-	
+
 	// Cancel context to stop Slack app
 	cancel()
-	
+
 	// Disconnect MQTT client
 	client.Disconnect(250) // Wait 250ms for pending work
 	log.Printf("MQTT client disconnected, exiting...")
@@ -242,13 +242,10 @@ func main() {
 // alertFunc is a function type for sending alerts
 type alertFunc func(string)
 
-// Default alert function
-var currentAlertFunc alertFunc = alertAll
-
 func alertAll(message string, slackApp *slack.SlackApp) {
 	sendSlackAlert(message)
 	sendEmailAlert("TeslaMate Alert", message)
-	
+
 	// Send alert through Slack app if available
 	if slackApp != nil {
 		if err := slackApp.SendAlert(message); err != nil {

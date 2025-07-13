@@ -13,35 +13,37 @@ import (
 
 // TeslaDataHandler handles Tesla-specific data requests and formatting
 type TeslaDataHandler struct {
-	config *types.Config
-	app    *SlackApp
+	config            *types.Config
+	app               *SlackApp
+	latestVehicleData *VehicleData // Cache for latest vehicle data
 }
 
 // NewTeslaDataHandler creates a new Tesla data handler
 func NewTeslaDataHandler(config *types.Config, app *SlackApp) *TeslaDataHandler {
 	return &TeslaDataHandler{
-		config: config,
-		app:    app,
+		config:            config,
+		app:               app,
+		latestVehicleData: nil,
 	}
 }
 
 // VehicleData represents Tesla vehicle data structure
 type VehicleData struct {
-	BatteryLevel    int     `json:"battery_level"`
-	EstRange        float64 `json:"est_battery_range"`
-	ChargeState     string  `json:"charging_state"`
-	InteriorTemp    float64 `json:"inside_temp"`
-	ExteriorTemp    float64 `json:"outside_temp"`
-	TirePressureFL  float64 `json:"tpms_pressure_fl"`
-	TirePressureFR  float64 `json:"tpms_pressure_fr"`
-	TirePressureRL  float64 `json:"tpms_pressure_rl"`
-	TirePressureRR  float64 `json:"tpms_pressure_rr"`
-	Latitude        float64 `json:"latitude"`
-	Longitude       float64 `json:"longitude"`
-	Speed           float64 `json:"speed"`
-	Power           float64 `json:"power"`
-	ShiftState      string  `json:"shift_state"`
-	Timestamp       string  `json:"timestamp"`
+	BatteryLevel   int     `json:"battery_level"`
+	EstRange       float64 `json:"est_battery_range"`
+	ChargeState    string  `json:"charging_state"`
+	InteriorTemp   float64 `json:"inside_temp"`
+	ExteriorTemp   float64 `json:"outside_temp"`
+	TirePressureFL float64 `json:"tpms_pressure_fl"`
+	TirePressureFR float64 `json:"tpms_pressure_fr"`
+	TirePressureRL float64 `json:"tpms_pressure_rl"`
+	TirePressureRR float64 `json:"tpms_pressure_rr"`
+	Latitude       float64 `json:"latitude"`
+	Longitude      float64 `json:"longitude"`
+	Speed          float64 `json:"speed"`
+	Power          float64 `json:"power"`
+	ShiftState     string  `json:"shift_state"`
+	Timestamp      string  `json:"timestamp"`
 }
 
 // GeoapifyResponse represents the response from Geoapify reverse geocoding API
@@ -173,7 +175,7 @@ func (h *TeslaDataHandler) ParseMQTTData(topic, payload string) *VehicleData {
 	// Extract the data field from topic (e.g., teslamate/cars/1/battery_level)
 	if len(topicParts) >= 4 {
 		field := topicParts[3]
-		
+
 		switch field {
 		case "battery_level":
 			if val, err := strconv.Atoi(payload); err == nil {
@@ -230,6 +232,9 @@ func (h *TeslaDataHandler) ParseMQTTData(topic, payload string) *VehicleData {
 		}
 	}
 
+	// Update the cached vehicle data with the new information
+	h.UpdateVehicleData(data)
+
 	return data
 }
 
@@ -238,12 +243,12 @@ func (h *TeslaDataHandler) formatTimestamp(timestamp string) string {
 	if timestamp == "" {
 		return "Unknown"
 	}
-	
+
 	// Try to parse and reformat timestamp
 	if t, err := time.Parse("2006-01-02 15:04:05", timestamp); err == nil {
 		return t.Format("Jan 2, 2006 at 3:04 PM")
 	}
-	
+
 	return timestamp
 }
 
@@ -253,7 +258,7 @@ func (h *TeslaDataHandler) getReverseGeo(lat, lon float64) string {
 		return fmt.Sprintf("%.6f, %.6f", lat, lon)
 	}
 
-	url := fmt.Sprintf("https://api.geoapify.com/v1/geocode/reverse?lat=%f&lon=%f&apiKey=%s", 
+	url := fmt.Sprintf("https://api.geoapify.com/v1/geocode/reverse?lat=%f&lon=%f&apiKey=%s",
 		lat, lon, h.config.Geoapify.APIKey)
 
 	client := &http.Client{Timeout: 5 * time.Second}
@@ -282,13 +287,34 @@ func (h *TeslaDataHandler) getReverseGeo(lat, lon float64) string {
 	return fmt.Sprintf("%.6f, %.6f", lat, lon)
 }
 
+// UpdateVehicleData updates the cached vehicle data
+func (h *TeslaDataHandler) UpdateVehicleData(data *VehicleData) {
+	h.latestVehicleData = data
+}
+
+// GetLatestVehicleData returns the latest cached vehicle data
+func (h *TeslaDataHandler) GetLatestVehicleData() *VehicleData {
+	return h.latestVehicleData
+}
+
 // GetVehicleStatusCommand handles the /tesla command with blocks
 func (h *TeslaDataHandler) GetVehicleStatusCommand() string {
+	// Try to get the latest vehicle data first
+	latestData := h.GetLatestVehicleData()
+
+	// If we have vehicle data, use FormatVehicleStatus
+	if latestData != nil {
+		return h.FormatVehicleStatus(latestData)
+	}
+
+	// Fallback: Show informational message when no data is available
 	return fmt.Sprintf(`🚗 *Tesla Vehicle Status*
+
+❌ No vehicle data available
 
 _To get real-time vehicle data, ensure your TeslaMate instance is running and publishing MQTT data._
 
-*Current Monitoring:*
+*Monitoring Capabilities:*
 • Battery level and range
 • Charging status
 • Interior/exterior temperature
@@ -296,9 +322,9 @@ _To get real-time vehicle data, ensure your TeslaMate instance is running and pu
 • Vehicle location and speed
 
 *Available Commands:*
-• \`tesla\` - Show current vehicle status
-• \`tesla alerts\` - Show recent alerts
-• \`tesla config\` - Show monitoring configuration
+• `+"`tesla`"+` - Show current vehicle status
+• `+"`tesla alerts`"+` - Show recent alerts
+• `+"`tesla config`"+` - Show monitoring configuration
 
 *Real-time Alerts:*
 The bot automatically monitors your vehicle and sends alerts for:
@@ -334,7 +360,7 @@ _Alert history would be displayed here in a full implementation._
 
 *Alert Types Monitored:*
 🪫 Low battery alerts
-🔥 Temperature alerts  
+🔥 Temperature alerts
 🛞 Tire pressure alerts
 
 *Current Thresholds:*
@@ -342,7 +368,7 @@ _Alert history would be displayed here in a full implementation._
 • Interior temp: > %d°C
 • Tire pressure: < %.2f bar
 
-Use \`tesla config\` to see detailed monitoring configuration.`,
+Use `+"`tesla config`"+` to see detailed monitoring configuration.`,
 		h.config.Alerts.Range.ThresholdKm,
 		h.config.Alerts.InteriorTemp.ThresholdC,
 		h.config.Alerts.TPMS.LowPressureBar)
@@ -388,10 +414,10 @@ func (h *TeslaDataHandler) getTeslaHelp() string {
 	return `🚗 *Tesla Command Help*
 
 *Usage:*
-• \`tesla\` - Show current vehicle status
-• \`tesla alerts\` - Show recent alerts
-• \`tesla config\` - Show monitoring configuration
-• \`tesla help\` - Show this help message
+• ` + "`tesla`" + ` - Show current vehicle status
+• ` + "`tesla alerts`" + ` - Show recent alerts
+• ` + "`tesla config`" + ` - Show monitoring configuration
+• ` + "`tesla help`" + ` - Show this help message
 
 *Features:*
 • Real-time vehicle monitoring via TeslaMate
