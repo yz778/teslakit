@@ -13,38 +13,22 @@ import (
 
 // TeslaDataHandler handles Tesla-specific data requests and formatting
 type TeslaDataHandler struct {
-	config            *types.Config
-	app               *SlackApp
-	latestVehicleData *VehicleData // Cache for latest vehicle data
+	config           *types.Config
+	app              *SlackApp
+	vehicleDataStore *types.VehicleDataStore
 }
 
 // NewTeslaDataHandler creates a new Tesla data handler
 func NewTeslaDataHandler(config *types.Config, app *SlackApp) *TeslaDataHandler {
 	return &TeslaDataHandler{
-		config:            config,
-		app:               app,
-		latestVehicleData: nil,
+		config:           config,
+		app:              app,
+		vehicleDataStore: app.vehicleDataStore,
 	}
 }
 
-// VehicleData represents Tesla vehicle data structure
-type VehicleData struct {
-	BatteryLevel   int     `json:"battery_level"`
-	EstRange       float64 `json:"est_battery_range"`
-	ChargeState    string  `json:"charging_state"`
-	InteriorTemp   float64 `json:"inside_temp"`
-	ExteriorTemp   float64 `json:"outside_temp"`
-	TirePressureFL float64 `json:"tpms_pressure_fl"`
-	TirePressureFR float64 `json:"tpms_pressure_fr"`
-	TirePressureRL float64 `json:"tpms_pressure_rl"`
-	TirePressureRR float64 `json:"tpms_pressure_rr"`
-	Latitude       float64 `json:"latitude"`
-	Longitude      float64 `json:"longitude"`
-	Speed          float64 `json:"speed"`
-	Power          float64 `json:"power"`
-	ShiftState     string  `json:"shift_state"`
-	Timestamp      string  `json:"timestamp"`
-}
+// VehicleData is an alias to the shared type
+type VehicleData = types.VehicleData
 
 // GeoapifyResponse represents the response from Geoapify reverse geocoding API
 type GeoapifyResponse struct {
@@ -67,6 +51,15 @@ func (h *TeslaDataHandler) FormatVehicleStatus(data *VehicleData) string {
 		return "❌ No vehicle data available"
 	}
 
+	// Conversion factor from bar to PSI
+	const barToPSI = 14.5038
+
+	// Carname
+	displayName := "Tesla Vehicle"
+	if data.DisplayName != "" {
+		displayName = data.DisplayName
+	}
+
 	// Battery status emoji
 	batteryEmoji := "🔋"
 	if data.BatteryLevel <= 20 {
@@ -77,9 +70,10 @@ func (h *TeslaDataHandler) FormatVehicleStatus(data *VehicleData) string {
 
 	// Charging status
 	chargingStatus := "Not charging"
-	if data.ChargeState == "Charging" {
+	switch data.ChargeState {
+	case "Charging":
 		chargingStatus = "⚡ Charging"
-	} else if data.ChargeState == "Complete" {
+	case "Complete":
 		chargingStatus = "✅ Charge complete"
 	}
 
@@ -104,10 +98,11 @@ func (h *TeslaDataHandler) FormatVehicleStatus(data *VehicleData) string {
 	var locationInfo string
 	if data.Latitude != 0 && data.Longitude != 0 {
 		location := h.getReverseGeo(data.Latitude, data.Longitude)
-		locationInfo = fmt.Sprintf("\n📍 *Location:* %s", location)
+		mapsLink := fmt.Sprintf("https://maps.google.com/?q=%.6f,%.6f", data.Latitude, data.Longitude)
+		locationInfo = fmt.Sprintf("\n📍 *Location:* %s\n🗺️ *Maps:* <%s|View on Google Maps>", location, mapsLink)
 	}
 
-	return fmt.Sprintf(`🚗 *Tesla Vehicle Status*
+	return fmt.Sprintf(`🚗 *%s*
 
 %s *Battery:* %d%% (%.1f km range)
 ⚡ *Charging:* %s
@@ -119,19 +114,22 @@ func (h *TeslaDataHandler) FormatVehicleStatus(data *VehicleData) string {
 🚗 *Vehicle State:* %s%s
 
 🛞 *Tire Pressure:*
-   • Front Left: %.2f bar
-   • Front Right: %.2f bar
-   • Rear Left: %.2f bar
-   • Rear Right: %.2f bar
+   • Front Left: %.2f bar (%.1f PSI)
+   • Front Right: %.2f bar (%.1f PSI)
+   • Rear Left: %.2f bar (%.1f PSI)
+   • Rear Right: %.2f bar (%.1f PSI)
 
 🕐 *Last Updated:* %s`,
+		displayName,
 		batteryEmoji, data.BatteryLevel, data.EstRange,
 		chargingStatus,
 		tempEmoji,
 		data.InteriorTemp, data.ExteriorTemp,
 		vehicleState, locationInfo,
-		data.TirePressureFL, data.TirePressureFR,
-		data.TirePressureRL, data.TirePressureRR,
+		data.TirePressureFL, data.TirePressureFL*barToPSI,
+		data.TirePressureFR, data.TirePressureFR*barToPSI,
+		data.TirePressureRL, data.TirePressureRL*barToPSI,
+		data.TirePressureRR, data.TirePressureRR*barToPSI,
 		h.formatTimestamp(data.Timestamp))
 }
 
@@ -232,9 +230,8 @@ func (h *TeslaDataHandler) ParseMQTTData(topic, payload string) *VehicleData {
 		}
 	}
 
-	// Update the cached vehicle data with the new information
-	h.UpdateVehicleData(data)
-
+	// Note: Vehicle data is now updated directly via MQTT handlers
+	// This method is kept for backward compatibility but doesn't update the store
 	return data
 }
 
@@ -287,14 +284,15 @@ func (h *TeslaDataHandler) getReverseGeo(lat, lon float64) string {
 	return fmt.Sprintf("%.6f, %.6f", lat, lon)
 }
 
-// UpdateVehicleData updates the cached vehicle data
+// UpdateVehicleData updates the cached vehicle data (deprecated - data is now updated via MQTT handlers)
 func (h *TeslaDataHandler) UpdateVehicleData(data *VehicleData) {
-	h.latestVehicleData = data
+	// This method is now deprecated as data is updated directly via MQTT handlers
+	// Keeping for backward compatibility
 }
 
 // GetLatestVehicleData returns the latest cached vehicle data
 func (h *TeslaDataHandler) GetLatestVehicleData() *VehicleData {
-	return h.latestVehicleData
+	return h.vehicleDataStore.GetVehicleData()
 }
 
 // GetVehicleStatusCommand handles the /tesla command with blocks

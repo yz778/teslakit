@@ -42,6 +42,7 @@ func init() {
 	config.Slack.BotToken = getEnvAsString("SLACK_BOT_TOKEN", "")
 	config.Slack.AppToken = getEnvAsString("SLACK_APP_TOKEN", "")
 	config.Slack.AlertChannel = getEnvAsString("SLACK_ALERT_CHANNEL", "")
+	config.Slack.Debug = getEnvAsBool("SLACK_DEBUG", false)
 	config.Email.SMTPPort = getEnvAsInt("EMAIL_SMTP_PORT", 587)
 	config.Email.SMTPUsername = getEnvAsString("EMAIL_SMTP_USERNAME", "")
 	config.Email.SMTPPassword = getEnvAsString("EMAIL_SMTP_PASSWORD", "")
@@ -55,6 +56,13 @@ func init() {
 	config.Alerts.InteriorTemp.Increment = getEnvAsInt("ALERT_INTERIOR_TEMP_INCREMENT", 2)
 	config.Alerts.TPMS.LowPressureBar = getEnvAsFloat("ALERT_TPMS_LOW_PRESSURE_BAR", 2.75)
 	config.Alerts.TPMS.DeviationBar = getEnvAsFloat("ALERT_TPMS_DEVIATION_BAR", 0.2)
+}
+
+func getEnvAsBool(key string, defaultValue bool) bool {
+	if value := os.Getenv(key); value != "" {
+		return value == "true"
+	}
+	return defaultValue
 }
 
 func getEnvAsString(key string, defaultValue string) string {
@@ -165,8 +173,11 @@ func main() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
+	// Create shared vehicle data store
+	vehicleDataStore := types.NewVehicleDataStore()
+
 	// Initialize Slack app
-	slackApp := slack.NewSlackApp(&config)
+	slackApp := slack.NewSlackApp(&config, vehicleDataStore)
 
 	// Start Slack app in a goroutine if configured
 	if slackApp != nil {
@@ -196,12 +207,14 @@ func main() {
 	}
 
 	sharedDeps := &handlers.SharedDependencies{
-		Config:    &config,
-		AlertFunc: func(message string) { alertAll(message, slackApp) },
+		Config:           &config,
+		AlertFunc:        func(message string) { alertAll(message, slackApp) },
+		VehicleDataStore: vehicleDataStore,
 	}
 
 	// Create handler instances
 	allHandlers := []handlers.Handler{
+		handlers.NewVehicleDataHandler(sharedDeps), // Add this first to capture all data
 		handlers.NewRangeHandler(sharedDeps),
 		handlers.NewInteriorTempHandler(sharedDeps),
 		handlers.NewTPMSHandler(sharedDeps),

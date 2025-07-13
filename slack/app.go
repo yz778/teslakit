@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
-	"math/rand"
+	"os"
 	"regexp"
 	"strings"
 	"teslakit/pkg/types"
@@ -16,13 +16,14 @@ import (
 
 // SlackApp represents the Slack application
 type SlackApp struct {
-	client       *slack.Client
-	socketClient *socketmode.Client
-	config       *types.Config
+	client           *slack.Client
+	socketClient     *socketmode.Client
+	config           *types.Config
+	vehicleDataStore *types.VehicleDataStore
 }
 
 // NewSlackApp creates a new Slack application instance
-func NewSlackApp(config *types.Config) *SlackApp {
+func NewSlackApp(config *types.Config, vehicleDataStore *types.VehicleDataStore) *SlackApp {
 	botToken := config.Slack.BotToken
 	appToken := config.Slack.AppToken
 
@@ -31,13 +32,24 @@ func NewSlackApp(config *types.Config) *SlackApp {
 		return nil
 	}
 
-	client := slack.New(botToken, slack.OptionDebug(false))
-	socketClient := socketmode.New(client, socketmode.OptionDebug(false))
+	api := slack.New(
+		botToken,
+		slack.OptionDebug(false),
+		slack.OptionLog(log.New(os.Stdout, "", log.Lshortfile|log.LstdFlags)),
+		slack.OptionAppLevelToken(appToken),
+	)
+
+	socketClient := socketmode.New(
+		api,
+		socketmode.OptionDebug(false),
+		socketmode.OptionLog(log.New(os.Stdout, "", log.Lshortfile|log.LstdFlags)),
+	)
 
 	return &SlackApp{
-		client:       client,
-		socketClient: socketClient,
-		config:       config,
+		client:           api,
+		socketClient:     socketClient,
+		config:           config,
+		vehicleDataStore: vehicleDataStore,
 	}
 }
 
@@ -68,7 +80,7 @@ func (app *SlackApp) handleEvents(ctx context.Context) {
 					log.Printf("Ignored %+v\n", evt)
 					continue
 				}
-				app.handleSlashCommand(cmd, evt.Request)
+				go app.handleSlashCommand(cmd, evt.Request)
 
 			case socketmode.EventTypeEventsAPI:
 				eventsAPIEvent, ok := evt.Data.(slackevents.EventsAPIEvent)
@@ -76,11 +88,26 @@ func (app *SlackApp) handleEvents(ctx context.Context) {
 					log.Printf("Ignored %+v\n", evt)
 					continue
 				}
-				app.handleEventsAPI(eventsAPIEvent, evt.Request)
+				go app.handleEventsAPI(eventsAPIEvent, evt.Request)
 
 			case socketmode.EventTypeInteractive:
 				// Handle interactive components if needed
 				app.socketClient.Ack(*evt.Request)
+
+			case socketmode.EventTypeConnecting:
+				log.Println("Connecting to Slack with Socket Mode...")
+
+			case socketmode.EventTypeConnectionError:
+				log.Println("Connection failed. Retrying later...")
+
+			case socketmode.EventTypeConnected:
+				log.Println("Connected to Slack with Socket Mode.")
+
+			case socketmode.EventTypeIncomingError:
+				log.Printf("Incoming error: %v", evt.Data)
+
+			case socketmode.EventTypeHello:
+				log.Println("Received hello from Slack WebSocket.")
 
 			default:
 				log.Printf("Unexpected event type received: %s\n", evt.Type)
@@ -106,7 +133,10 @@ func (app *SlackApp) handleSlashCommand(cmd slack.SlashCommand, req *socketmode.
 		app.handleTeslaCommand(cmd)
 	default:
 		response := fmt.Sprintf("You said %s", cmd.Text)
-		app.client.PostMessage(cmd.ChannelID, slack.MsgOptionText(response, false))
+		_, _, err := app.client.PostMessage(cmd.ChannelID, slack.MsgOptionText(response, false))
+		if err != nil {
+			log.Printf("Failed to post message: %v", err)
+		}
 	}
 }
 
@@ -154,41 +184,6 @@ func (app *SlackApp) handleDirectMessage(event *slackevents.MessageEvent) {
 	}
 
 	app.handleBotResponse(event.Text, event.Channel, event.User, "message", "")
-}
-
-// Random response arrays matching TypeScript app
-var (
-	mentionResponses = []string{
-		"Hi there! 👋 How can I help you today?",
-		"Hello! I'm here and ready to assist! 😊",
-		"Hey! What can I do for you?",
-		"Hi! Thanks for mentioning me. What's up?",
-		"Hello there! Need any help with something?",
-	}
-
-	greetingResponses = []string{
-		"Hello! 👋",
-		"Hi there! 😊",
-		"Hey! How's it going?",
-		"Greetings! 🌟",
-	}
-
-	thanksResponses = []string{
-		"You're welcome! 😊",
-		"Happy to help! 🌟",
-		"No problem at all! 👍",
-		"Glad I could assist! 🤝",
-		"Anytime! 😄",
-	}
-)
-
-// getRandomResponse returns a random response from the given slice
-func getRandomResponse(responses []string) string {
-	if len(responses) == 0 {
-		return "Hello! 👋"
-	}
-
-	return responses[rand.Intn(len(responses))]
 }
 
 // handleBotResponse processes bot responses based on origin and command
@@ -253,7 +248,11 @@ func (app *SlackApp) handleTeslaCommand(cmd slack.SlashCommand) {
 
 // Response senders with blocks
 func (app *SlackApp) sendResponse(channel, text string, blocks []slack.Block, threadTs string) {
-	options := []slack.MsgOption{slack.MsgOptionText(text, false)}
+	options := []slack.MsgOption{
+		slack.MsgOptionText(text, false),
+		slack.MsgOptionDisableLinkUnfurl(),  // Prevent link previews
+		slack.MsgOptionDisableMediaUnfurl(), // Prevent media previews
+	}
 
 	if len(blocks) > 0 {
 		options = append(options, slack.MsgOptionBlocks(blocks...))

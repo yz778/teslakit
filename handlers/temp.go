@@ -43,6 +43,25 @@ func (h *InteriorTempHandler) Handle(topic string, payload string) {
 		(h.lastAlerted == nil || currentTemp-*h.lastAlerted >= increment) {
 
 		h.lastAlerted = &currentTemp
-		h.deps.AlertFunc(fmt.Sprintf("Model X Interior Temperature 🤒 %.2f C", currentTemp))
+		
+		// Get vehicle data for additional insights
+		vehicleData := h.deps.VehicleDataStore.GetVehicleData()
+		var message string
+		if vehicleData != nil {
+			message = fmt.Sprintf("Model X Interior Temperature 🤒 %.2f°C\n• %s\n• %s", 
+				currentTemp,
+				vehicleData.GetOpeningsStatus(),
+				vehicleData.GetSecurityStatus())
+			
+			if vehicleData.IsClimateOn {
+				message += "\n• Climate is ON"
+			} else {
+				message += "\n• Climate is OFF"
+			}
+		} else {
+			message = fmt.Sprintf("Model X Interior Temperature 🤒 %.2f°C", currentTemp)
+		}
+		
+		h.deps.AlertFunc(message)
 	}
 }
