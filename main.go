@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -16,6 +17,7 @@ import (
 
 	"teslakit/handlers"
 	"teslakit/pkg/types"
+	"teslakit/slack"
 
 	mqtt "github.com/eclipse/paho.mqtt.golang"
 	"github.com/google/uuid"
@@ -37,12 +39,16 @@ func init() {
 	config.MQTT.Username = getEnvAsString("MQTT_USERNAME", "")
 	config.MQTT.Password = getEnvAsString("MQTT_PASSWORD", "")
 	config.Slack.WebhookURL = getEnvAsString("SLACK_WEBHOOK_URL", "")
+	config.Slack.BotToken = getEnvAsString("SLACK_BOT_TOKEN", "")
+	config.Slack.AppToken = getEnvAsString("SLACK_APP_TOKEN", "")
+	config.Slack.AlertChannel = getEnvAsString("SLACK_ALERT_CHANNEL", "")
 	config.Email.SMTPPort = getEnvAsInt("EMAIL_SMTP_PORT", 587)
 	config.Email.SMTPUsername = getEnvAsString("EMAIL_SMTP_USERNAME", "")
 	config.Email.SMTPPassword = getEnvAsString("EMAIL_SMTP_PASSWORD", "")
 	config.Email.SMTPHost = getEnvAsString("EMAIL_SMTP_HOST", "")
 	config.Email.From = getEnvAsString("EMAIL_FROM", "")
 	config.Email.To = getEnvAsString("EMAIL_TO", "")
+	config.Geoapify.APIKey = getEnvAsString("GEOAPIFY_API_KEY", "")
 	config.Alerts.Range.ThresholdKm = getEnvAsInt("ALERT_RANGE_THRESHOLD_KM", 100)
 	config.Alerts.Range.Increment = getEnvAsInt("ALERT_RANGE_INCREMENT", 10)
 	config.Alerts.InteriorTemp.ThresholdC = getEnvAsInt("ALERT_INTERIOR_TEMP_THRESHOLD_C", 35)
@@ -155,6 +161,23 @@ func sendEmailAlert(subject, message string) {
 }
 
 func main() {
+	// Create context for graceful shutdown
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	// Initialize Slack app
+	slackApp := slack.NewSlackApp(&config)
+	
+	// Start Slack app in a goroutine if configured
+	if slackApp != nil {
+		go func() {
+			if err := slackApp.Start(ctx); err != nil {
+				log.Printf("Slack app error: %v", err)
+			}
+		}()
+		log.Println("Slack app started")
+	}
+
 	log.Printf("Connecting to %s as %s", config.MQTT.BrokerURL, config.MQTT.ClientID)
 	opts := mqtt.NewClientOptions().AddBroker(config.MQTT.BrokerURL).SetClientID(config.MQTT.ClientID)
 	opts.SetUsername(config.MQTT.Username)
@@ -174,7 +197,7 @@ func main() {
 
 	sharedDeps := &handlers.SharedDependencies{
 		Config:    &config,
-		AlertFunc: alertAll,
+		AlertFunc: func(message string) { alertAll(message, slackApp) },
 	}
 
 	// Create handler instances
@@ -206,7 +229,12 @@ func main() {
 
 	// Wait for signal - this blocks the main goroutine
 	sig := <-sigs
-	log.Printf("Received signal %s, disconnecting MQTT client...", sig)
+	log.Printf("Received signal %s, shutting down...", sig)
+	
+	// Cancel context to stop Slack app
+	cancel()
+	
+	// Disconnect MQTT client
 	client.Disconnect(250) // Wait 250ms for pending work
 	log.Printf("MQTT client disconnected, exiting...")
 }
@@ -217,7 +245,14 @@ type alertFunc func(string)
 // Default alert function
 var currentAlertFunc alertFunc = alertAll
 
-func alertAll(message string) {
+func alertAll(message string, slackApp *slack.SlackApp) {
 	sendSlackAlert(message)
 	sendEmailAlert("TeslaMate Alert", message)
+	
+	// Send alert through Slack app if available
+	if slackApp != nil {
+		if err := slackApp.SendAlert(message); err != nil {
+			log.Printf("Failed to send Slack app alert: %v", err)
+		}
+	}
 }

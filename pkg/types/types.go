@@ -10,7 +10,10 @@ type Config struct {
 		Password  string
 	}
 	Slack struct {
-		WebhookURL string
+		WebhookURL   string
+		BotToken     string
+		AppToken     string
+		AlertChannel string
 	}
 	Email struct {
 		SMTPHost     string
@@ -19,6 +22,9 @@ type Config struct {
 		SMTPPassword string
 		From         string
 		To           string
+	}
+	Geoapify struct {
+		APIKey string
 	}
 	Alerts struct {
 		Range struct {
