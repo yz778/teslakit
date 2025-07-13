@@ -18,9 +18,11 @@ func TestTPMSHandler(t *testing.T) {
 		alertCalled = true
 	}
 
+	vehicleDataStore := types.NewVehicleDataStore()
 	deps := &SharedDependencies{
-		Config:    config,
-		AlertFunc: testAlertFunc,
+		Config:           config,
+		AlertFunc:        testAlertFunc,
+		VehicleDataStore: vehicleDataStore,
 	}
 
 	handler := NewTPMSHandler(deps)
