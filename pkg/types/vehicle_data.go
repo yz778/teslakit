@@ -393,7 +393,7 @@ func (vd *VehicleData) GetChargingInsights() string {
 	if vd.PluggedIn && vd.ChargeState == "Disconnected" {
 		insights = append(insights, "Plugged in but not charging")
 	}
-
+  
 	if vd.ChargeState == "Charging" {
 		if vd.ChargerPower > 0 {
 			insights = append(insights, fmt.Sprintf("Charging at %dkW", vd.ChargerPower))

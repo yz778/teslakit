@@ -87,7 +87,6 @@ func getEnvAsFloat(key string, defaultValue float64) float64 {
 	return defaultValue
 }
 
-
 // sendEmailAlert sends an email alert.
 func sendEmailAlert(subject, message string) {
 	if config.Email.SMTPHost == "" || config.Email.From == "" || config.Email.To == "" {
