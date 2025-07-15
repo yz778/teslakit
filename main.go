@@ -11,13 +11,13 @@ import (
 	"syscall"
 	"time"
 
-	"teslakit/handlers"
-	"teslakit/pkg/types"
-	"teslakit/slack"
-
 	mqtt "github.com/eclipse/paho.mqtt.golang"
 	"github.com/google/uuid"
 	"github.com/joho/godotenv"
+
+	"teslakit/handlers"
+	"teslakit/pkg/types"
+	"teslakit/slack"
 )
 
 var (
@@ -38,6 +38,10 @@ func init() {
 	config.Slack.AppToken = getEnvAsString("SLACK_APP_TOKEN", "")
 	config.Slack.AlertChannel = getEnvAsString("SLACK_ALERT_CHANNEL", "")
 	config.Slack.Debug = getEnvAsBool("SLACK_DEBUG", false)
+	config.GoogleChat.ServiceAccountPath = getEnvAsString("GOOGLE_CHAT_SERVICE_ACCOUNT_PATH", "")
+	config.GoogleChat.SpaceID = getEnvAsString("GOOGLE_CHAT_SPACE_ID", "")
+	config.GoogleChat.ProjectID = getEnvAsString("GOOGLE_CHAT_PROJECT_ID", "")
+	config.GoogleChat.Debug = getEnvAsBool("GOOGLE_CHAT_DEBUG", false)
 	config.Email.SMTPPort = getEnvAsInt("EMAIL_SMTP_PORT", 587)
 	config.Email.SMTPUsername = getEnvAsString("EMAIL_SMTP_USERNAME", "")
 	config.Email.SMTPPassword = getEnvAsString("EMAIL_SMTP_PASSWORD", "")

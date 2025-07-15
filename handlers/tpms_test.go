@@ -13,15 +13,15 @@ func TestTPMSHandler(t *testing.T) {
 	config.Alerts.TPMS.DeviationBar = 0.2
 
 	// Test alert function
-	var alertCalled bool
-	testAlertFunc := func(message string) {
-		alertCalled = true
+	var wasAlertCalled bool
+	alertFunc := func(message string) {
+		wasAlertCalled = true
 	}
 
 	vehicleDataStore := types.NewVehicleDataStore()
 	deps := &SharedDependencies{
 		Config:           config,
-		AlertFunc:        testAlertFunc,
+		AlertFunc:        alertFunc,
 		VehicleDataStore: vehicleDataStore,
 	}
 
@@ -39,31 +39,31 @@ func TestTPMSHandler(t *testing.T) {
 	}
 
 	t.Run("should not alert if topic is wrong", func(t *testing.T) {
-		alertCalled = false
+		wasAlertCalled = false
 		handler.data = make(map[string]string)
 		handler.Handle("wrong/topic", "2.8")
 		if len(handler.data) != 0 {
 			t.Error("Expected no state change for wrong topic")
 		}
-		if alertCalled {
+		if wasAlertCalled {
 			t.Error("Expected no alert for wrong topic")
 		}
 	})
 
 	t.Run("should not alert if all data is not present", func(t *testing.T) {
-		alertCalled = false
+		wasAlertCalled = false
 		handler.data = make(map[string]string)
 		handler.Handle("teslamate/cars/1/tpms_pressure_fl", "2.8")
 		if len(handler.data) != 1 {
 			t.Error("Expected data to be stored")
 		}
-		if alertCalled {
+		if wasAlertCalled {
 			t.Error("Expected no alert when data is incomplete")
 		}
 	})
 
 	t.Run("should alert for low pressure", func(t *testing.T) {
-		alertCalled = false
+		wasAlertCalled = false
 		handler.data = make(map[string]string)
 		testData := make(map[string]string)
 		for k, v := range allTpmsTopics {
@@ -75,7 +75,7 @@ func TestTPMSHandler(t *testing.T) {
 			handler.Handle(topic, payload)
 		}
 
-		if !alertCalled {
+		if !wasAlertCalled {
 			t.Error("Expected alert for low pressure")
 		}
 		if len(handler.data) != 0 {
@@ -84,13 +84,13 @@ func TestTPMSHandler(t *testing.T) {
 	})
 
 	t.Run("should not alert for normal pressures", func(t *testing.T) {
-		alertCalled = false
+		wasAlertCalled = false
 		handler.data = make(map[string]string)
 		for topic, payload := range allTpmsTopics {
 			handler.Handle(topic, payload)
 		}
 
-		if alertCalled {
+		if wasAlertCalled {
 			t.Error("Expected no alert for normal pressures")
 		}
 		if len(handler.data) == 0 {

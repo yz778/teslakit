@@ -15,6 +15,12 @@ type Config struct {
 		AlertChannel string
 		Debug        bool
 	}
+	GoogleChat struct {
+		ServiceAccountPath string
+		SpaceID            string
+		ProjectID          string
+		Debug              bool
+	}
 	Email struct {
 		SMTPHost     string
 		SMTPPort     int

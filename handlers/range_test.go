@@ -13,15 +13,15 @@ func TestRangeHandler(t *testing.T) {
 	config.Alerts.Range.Increment = 10
 
 	// Test alert function
-	var alertCalled bool
-	testAlertFunc := func(message string) {
-		alertCalled = true
+	var wasAlertCalled bool
+	alertFunc := func(message string) {
+		wasAlertCalled = true
 	}
 
 	vehicleDataStore := types.NewVehicleDataStore()
 	deps := &SharedDependencies{
 		Config:           config,
-		AlertFunc:        testAlertFunc,
+		AlertFunc:        alertFunc,
 		VehicleDataStore: vehicleDataStore,
 	}
 
@@ -29,70 +29,70 @@ func TestRangeHandler(t *testing.T) {
 	topic := "teslamate/cars/1/est_battery_range_km"
 
 	t.Run("should not alert if topic is wrong", func(t *testing.T) {
-		alertCalled = false
+		wasAlertCalled = false
 		handler.Handle("wrong/topic", "99")
 		if handler.lastAlerted != nil {
 			t.Error("Expected no state change for wrong topic")
 		}
-		if alertCalled {
+		if wasAlertCalled {
 			t.Error("Expected no alert for wrong topic")
 		}
 	})
 
 	t.Run("should not alert if range is above threshold", func(t *testing.T) {
-		alertCalled = false
+		wasAlertCalled = false
 		handler.lastAlerted = nil
 		handler.Handle(topic, "150")
 		if handler.lastAlerted != nil {
 			t.Error("Expected no alert for range above threshold")
 		}
-		if alertCalled {
+		if wasAlertCalled {
 			t.Error("Expected no alert for range above threshold")
 		}
 	})
 
 	t.Run("should alert when range drops below threshold for the first time", func(t *testing.T) {
-		alertCalled = false
+		wasAlertCalled = false
 		handler.lastAlerted = nil
 		handler.Handle(topic, "99")
 		if handler.lastAlerted == nil || *handler.lastAlerted != 99.0 {
 			t.Error("Expected range to be set to 99 after first alert")
 		}
-		if !alertCalled {
+		if !wasAlertCalled {
 			t.Error("Expected alert to be called")
 		}
 	})
 
 	t.Run("should not re-alert if range decreases but not by increment amount", func(t *testing.T) {
-		alertCalled = false
+		wasAlertCalled = false
 		handler.lastAlerted = nil
 		handler.Handle(topic, "99")
-		alertCalled = false // Reset after first alert
+		wasAlertCalled = false // Reset after first alert
 		handler.Handle(topic, "95")
-		if alertCalled {
+		if wasAlertCalled {
 			t.Error("Expected no re-alert for small decrease")
 		}
 	})
 
 	t.Run("should re-alert when range drops by increment amount", func(t *testing.T) {
-		alertCalled = false
+		wasAlertCalled = false
 		handler.lastAlerted = nil
 		handler.Handle(topic, "99")
-		alertCalled = false // Reset after first alert
+		wasAlertCalled = false // Reset after first alert
 		handler.Handle(topic, "89")
-		if !alertCalled {
+		if !wasAlertCalled {
 			t.Error("Expected re-alert when range drops by increment")
 		}
 	})
 
 	t.Run("should handle invalid payload gracefully", func(t *testing.T) {
-		alertCalled = false
+		wasAlertCalled = false
 		handler.lastAlerted = nil
 		handler.Handle(topic, "invalid")
 		if handler.lastAlerted != nil {
 			t.Error("Expected no state change for invalid payload")
 		}
-		if alertCalled {
+		if wasAlertCalled {
 			t.Error("Expected no alert for invalid payload")
 		}
 	})

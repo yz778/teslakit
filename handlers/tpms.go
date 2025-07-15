@@ -26,7 +26,7 @@ func NewTPMSHandler(deps *SharedDependencies) *TPMSHandler {
 
 // Handle processes MQTT messages for TPMS alerts.
 func (h *TPMSHandler) Handle(topic string, payload string) {
-	TPMS_TOPICS := []string{
+	tpmsTopics := []string{
 		h.deps.Config.MQTT.Topic + "/tpms_soft_warning_fl",
 		h.deps.Config.MQTT.Topic + "/tpms_soft_warning_rl",
 		h.deps.Config.MQTT.Topic + "/tpms_soft_warning_fr",
@@ -37,14 +37,14 @@ func (h *TPMSHandler) Handle(topic string, payload string) {
 		h.deps.Config.MQTT.Topic + "/tpms_pressure_rr",
 	}
 
-	isTPMSTopic := false
-	for _, t := range TPMS_TOPICS {
+	isTpmsTopicValid := false
+	for _, t := range tpmsTopics {
 		if topic == t {
-			isTPMSTopic = true
+			isTpmsTopicValid = true
 			break
 		}
 	}
-	if !isTPMSTopic {
+	if !isTpmsTopicValid {
 		return
 	}
 
@@ -54,7 +54,7 @@ func (h *TPMSHandler) Handle(topic string, payload string) {
 	h.data[topic] = payload
 
 	hasAllData := true
-	for _, t := range TPMS_TOPICS {
+	for _, t := range tpmsTopics {
 		if h.data[t] == "" {
 			hasAllData = false
 			break
@@ -66,25 +66,25 @@ func (h *TPMSHandler) Handle(topic string, payload string) {
 	}
 
 	pressures := make(map[string]float64)
-	var parseErr error
-	pressures["fl"], parseErr = strconv.ParseFloat(h.data[h.deps.Config.MQTT.Topic+"/tpms_pressure_fl"], 64)
-	if parseErr != nil {
-		log.Printf("Error parsing TPMS FL pressure: %v", parseErr)
+	var err error
+	pressures["fl"], err = strconv.ParseFloat(h.data[h.deps.Config.MQTT.Topic+"/tpms_pressure_fl"], 64)
+	if err != nil {
+		log.Printf("Error parsing TPMS FL pressure: %v", err)
 		return
 	}
-	pressures["fr"], parseErr = strconv.ParseFloat(h.data[h.deps.Config.MQTT.Topic+"/tpms_pressure_fr"], 64)
-	if parseErr != nil {
-		log.Printf("Error parsing TPMS FR pressure: %v", parseErr)
+	pressures["fr"], err = strconv.ParseFloat(h.data[h.deps.Config.MQTT.Topic+"/tpms_pressure_fr"], 64)
+	if err != nil {
+		log.Printf("Error parsing TPMS FR pressure: %v", err)
 		return
 	}
-	pressures["rl"], parseErr = strconv.ParseFloat(h.data[h.deps.Config.MQTT.Topic+"/tpms_pressure_rl"], 64)
-	if parseErr != nil {
-		log.Printf("Error parsing TPMS RL pressure: %v", parseErr)
+	pressures["rl"], err = strconv.ParseFloat(h.data[h.deps.Config.MQTT.Topic+"/tpms_pressure_rl"], 64)
+	if err != nil {
+		log.Printf("Error parsing TPMS RL pressure: %v", err)
 		return
 	}
-	pressures["rr"], parseErr = strconv.ParseFloat(h.data[h.deps.Config.MQTT.Topic+"/tpms_pressure_rr"], 64)
-	if parseErr != nil {
-		log.Printf("Error parsing TPMS RR pressure: %v", parseErr)
+	pressures["rr"], err = strconv.ParseFloat(h.data[h.deps.Config.MQTT.Topic+"/tpms_pressure_rr"], 64)
+	if err != nil {
+		log.Printf("Error parsing TPMS RR pressure: %v", err)
 		return
 	}
 
@@ -126,6 +126,6 @@ func (h *TPMSHandler) Handle(topic string, payload string) {
 		}
 
 		h.deps.AlertFunc(message)
-		h.data = make(map[string]string) // Clear TPMS data after alert
+		h.data = make(map[string]string) // Clear tpms data after alert
 	}
 }

@@ -34,13 +34,13 @@ func (h *TemperatureHandler) Handle(topic string, payload string) {
 	}
 
 	thresholdC := float64(h.deps.Config.Alerts.InteriorTemp.ThresholdC)
-	increment := float64(h.deps.Config.Alerts.InteriorTemp.Increment)
+	incrementC := float64(h.deps.Config.Alerts.InteriorTemp.Increment)
 
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
 	if currentTemp > thresholdC &&
-		(h.lastAlerted == nil || currentTemp-*h.lastAlerted >= increment) {
+		(h.lastAlerted == nil || currentTemp-*h.lastAlerted >= incrementC) {
 
 		h.lastAlerted = &currentTemp
 
