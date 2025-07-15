@@ -10,7 +10,6 @@ type Config struct {
 		Password  string
 	}
 	Slack struct {
-		WebhookURL   string
 		BotToken     string
 		AppToken     string
 		AlertChannel string
