@@ -397,7 +397,7 @@ func (h *TeslaDataHandler) getMonitoringConfig() string {
 		h.config.Alerts.TPMS.DeviationBar,
 		h.maskSensitiveURL(h.config.MQTT.BrokerURL),
 		h.config.MQTT.Topic,
-		h.getEnabledStatus(h.config.Slack.WebhookURL != ""),
+		h.getEnabledStatus(h.config.Slack.BotToken != ""),
 		h.getEnabledStatus(h.config.Email.SMTPHost != ""))
 }
 

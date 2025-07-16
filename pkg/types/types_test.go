@@ -18,12 +18,6 @@ func TestConfig(t *testing.T) {
 		t.Error("MQTT BrokerURL not set correctly")
 	}
 
-	// Test Slack config
-	config.Slack.WebhookURL = "https://hooks.slack.com/test"
-	if config.Slack.WebhookURL != "https://hooks.slack.com/test" {
-		t.Error("Slack WebhookURL not set correctly")
-	}
-
 	// Test Email config
 	config.Email.SMTPHost = "smtp.test.com"
 	config.Email.SMTPPort = 587

@@ -1,13 +1,9 @@
 package main
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
-	"io"
 	"log"
-	"net/http"
 	"net/smtp"
 	"os"
 	"os/signal"
@@ -46,7 +42,6 @@ func init() {
 	config.MQTT.Topic = getEnvAsString("MQTT_TOPIC", "teslamate/cars/1")
 	config.MQTT.Username = getEnvAsString("MQTT_USERNAME", "")
 	config.MQTT.Password = getEnvAsString("MQTT_PASSWORD", "")
-	config.Slack.WebhookURL = getEnvAsString("SLACK_WEBHOOK_URL", "")
 	config.Slack.BotToken = getEnvAsString("SLACK_BOT_TOKEN", "")
 	config.Slack.AppToken = getEnvAsString("SLACK_APP_TOKEN", "")
 	config.Slack.AlertChannel = getEnvAsString("SLACK_ALERT_CHANNEL", "")
@@ -103,43 +98,6 @@ func getEnvAsFloat(key string, defaultValue float64) float64 {
 		}
 	}
 	return defaultValue
-}
-
-// sendSlackAlert sends a message to Slack.
-func sendSlackAlert(message string) {
-	log.Printf("Sending alert: %s", message)
-
-	if config.Slack.WebhookURL == "" {
-		log.Println("Slack webhook URL is not configured. Skipping Slack alert.")
-		return
-	}
-
-	payload := map[string]string{"text": message}
-	jsonPayload, err := json.Marshal(payload)
-	if err != nil {
-		log.Printf("Failed to marshal Slack payload: %v", err)
-		return
-	}
-
-	req, err := http.NewRequest("POST", config.Slack.WebhookURL, bytes.NewBuffer(jsonPayload))
-	if err != nil {
-		log.Printf("Failed to create Slack request: %v", err)
-		return
-	}
-	req.Header.Set("Content-Type", "application/json")
-
-	client := &http.Client{Timeout: 10 * time.Second}
-	resp, err := client.Do(req)
-	if err != nil {
-		log.Printf("Failed to send Slack alert: %v", err)
-		return
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		bodyBytes, _ := io.ReadAll(resp.Body)
-		log.Printf("Error sending Slack alert: %s %s, Response: %s", resp.Status, resp.Status, string(bodyBytes))
-	}
 }
 
 // sendEmailAlert sends an email alert.
@@ -281,7 +239,6 @@ func main() {
 type alertFunc func(string)
 
 func alertAll(message string, slackApp *slack.SlackApp) {
-	sendSlackAlert(message)
 	sendEmailAlert("TeslaMate Alert", message)
 
 	// Send alert through Slack app if available
