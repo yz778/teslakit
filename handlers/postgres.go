@@ -68,21 +68,7 @@ func (h *PostgresHandler) ListenForNotifications() {
 	for {
 		select {
 		case n := <-listener.Notify:
-			log.Printf("New drive inserted: %s", n.Extra)
-			geofences, err := config.LoadGeofences("geofence.yaml")
-			if err != nil {
-				log.Printf("Could not reload geofence.yaml, proceeding with potentially stale geofence data: %v", err)
-			} else {
-				// a bit of a hack to update the location handler's geofences
-				// a better solution would be to have a shared geofence store
-				// that both handlers can access
-				for _, handler := range *h.allHandlers {
-					if lh, ok := handler.(*LocationHandler); ok {
-						lh.geofences = geofences
-					}
-				}
-			}
-			h.sendDriveAlert(n.Extra)
+			h.handleNotification(n.Extra, "geofence.yaml")
 		case <-time.After(90 * time.Second):
 			go func() {
 				err := listener.Ping()
@@ -92,6 +78,21 @@ func (h *PostgresHandler) ListenForNotifications() {
 			}()
 		}
 	}
+}
+
+func (h *PostgresHandler) handleNotification(driveID string, geofenceFile string) {
+	log.Printf("New drive inserted: %s", driveID)
+	geofences, err := config.LoadGeofences(geofenceFile)
+	if err != nil {
+		log.Printf("Could not reload %s, proceeding with potentially stale geofence data: %v", geofenceFile, err)
+	} else {
+		for _, handler := range *h.allHandlers {
+			if lh, ok := handler.(*LocationHandler); ok {
+				lh.UpdateGeofences(geofences)
+			}
+		}
+	}
+	h.sendDriveAlert(driveID)
 }
 
 func (h *PostgresHandler) sendDriveAlert(driveID string) {

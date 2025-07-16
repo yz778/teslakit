@@ -28,6 +28,22 @@ func NewLocationHandler(deps *SharedDependencies, geofences []types.Geofence) *L
 	}
 }
 
+// UpdateGeofences updates the geofences in a thread-safe way.
+func (h *LocationHandler) UpdateGeofences(geofences []types.Geofence) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.geofences = geofences
+
+	// Preserve presence state for existing geofences to avoid re-sending "entered" alerts.
+	newPresence := make(map[string]bool)
+	for _, geofence := range h.geofences {
+		if h.presence[geofence.Name] {
+			newPresence[geofence.Name] = h.presence[geofence.Name]
+		}
+	}
+	h.presence = newPresence
+}
+
 // Handle processes MQTT messages for location updates.
 func (h *LocationHandler) Handle(topic string, payload string) {
 	h.mu.Lock()

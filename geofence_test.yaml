@@ -1,0 +1,4 @@
+- name: "Test"
+  latitude: 1.0
+  longitude: 1.0
+  radius: 1.0

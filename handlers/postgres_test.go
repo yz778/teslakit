@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"fmt"
+	"os"
 	"sync"
 	"testing"
 	"teslakit/pkg/types"
@@ -66,7 +67,20 @@ func TestPostgresHandler(t *testing.T) {
 
 	mock.ExpectQuery("^select (.+) from drives d").WithArgs("1").WillReturnRows(rows)
 
-	handler.sendDriveAlert("1")
+	// Create a temporary geofence file for testing
+	geofenceFile, err := os.Create("geofence_test.yaml")
+	if err != nil {
+		t.Fatalf("Failed to create test geofence file: %v", err)
+	}
+	defer os.Remove(geofenceFile.Name())
+	geofenceFile.WriteString("- name: \"Test\"\n  latitude: 1.0\n  longitude: 1.0\n  radius: 1.0")
+	geofenceFile.Close()
+
+	handler.handleNotification("1", geofenceFile.Name())
+
+	if len(locationHandler.geofences) != 1 {
+		t.Errorf("Expected 1 geofence, but got %d", len(locationHandler.geofences))
+	}
 
 	alertMutex.Lock()
 	expectedMessage := fmt.Sprintf(
