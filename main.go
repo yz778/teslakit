@@ -12,19 +12,27 @@ import (
 	"time"
 
 	"teslakit/handlers"
+	"teslakit/pkg/config"
 	"teslakit/pkg/types"
 	"teslakit/slack"
 
 	mqtt "github.com/eclipse/paho.mqtt.golang"
 	"github.com/google/uuid"
 	"github.com/joho/godotenv"
+	"gopkg.in/yaml.v2"
 )
 
 var (
-	config types.Config
+	config    types.Config
+	geofences []types.Geofence
 )
 
 func init() {
+	var err error
+	geofences, err = config.LoadGeofences("geofence.yaml")
+	if err != nil {
+		log.Printf("Could not load geofence.yaml, proceeding without geofence data: %v", err)
+	}
 	if err := godotenv.Load(); err == nil {
 		log.Println("Loading .env file")
 	}
@@ -45,6 +53,11 @@ func init() {
 	config.Email.From = getEnvAsString("EMAIL_FROM", "")
 	config.Email.To = getEnvAsString("EMAIL_TO", "")
 	config.Geoapify.APIKey = getEnvAsString("GEOAPIFY_API_KEY", "")
+	config.Postgres.Host = getEnvAsString("POSTGRES_HOST", "localhost")
+	config.Postgres.Port = getEnvAsInt("POSTGRES_PORT", 5432)
+	config.Postgres.User = getEnvAsString("POSTGRES_USER", "")
+	config.Postgres.Password = getEnvAsString("POSTGRES_PASSWORD", "")
+	config.Postgres.DBName = getEnvAsString("POSTGRES_DBNAME", "teslamate")
 	config.Alerts.Range.ThresholdKm = getEnvAsInt("ALERT_RANGE_THRESHOLD_KM", 100)
 	config.Alerts.Range.Increment = getEnvAsInt("ALERT_RANGE_INCREMENT", 10)
 	config.Alerts.InteriorTemp.ThresholdC = getEnvAsInt("ALERT_INTERIOR_TEMP_THRESHOLD_C", 35)
@@ -178,6 +191,16 @@ func main() {
 		handlers.NewRangeHandler(sharedDeps),
 		handlers.NewTemperatureHandler(sharedDeps),
 		handlers.NewTPMSHandler(sharedDeps),
+		handlers.NewLocationHandler(sharedDeps, geofences),
+	}
+
+	// Create and start Postgres handler
+	postgresHandler, err := handlers.NewPostgresHandler(sharedDeps, &allHandlers)
+	if err != nil {
+		log.Printf("Failed to create Postgres handler: %v", err)
+	} else {
+		go postgresHandler.ListenForNotifications()
+		allHandlers = append(allHandlers, postgresHandler)
 	}
 
 	// The handleMqttMessage function now uses the new slice
