@@ -160,6 +160,20 @@ func (h *TPMSHandler) Handle(topic string, payload string) {
 		}
 	}
 
+	// Check 3: Soft Warnings
+	if h.data.SoftWarningFL {
+		alertReasons = append(alertReasons, "Soft Warning: Front Left tire.")
+	}
+	if h.data.SoftWarningFR {
+		alertReasons = append(alertReasons, "Soft Warning: Front Right tire.")
+	}
+	if h.data.SoftWarningRL {
+		alertReasons = append(alertReasons, "Soft Warning: Rear Left tire.")
+	}
+	if h.data.SoftWarningRR {
+		alertReasons = append(alertReasons, "Soft Warning: Rear Right tire.")
+	}
+
 	if len(alertReasons) > 0 {
 		// Get vehicle data for additional insights
 		vehicleData := h.deps.VehicleDataStore.GetVehicleData()

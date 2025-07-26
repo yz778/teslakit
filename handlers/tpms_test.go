@@ -30,10 +30,14 @@ func TestTPMSHandler(t *testing.T) {
 	handler := NewTPMSHandler(deps)
 
 	allTpmsTopics := map[string]string{
-		"teslamate/cars/1/tpms_pressure_fl": "2.8",
-		"teslamate/cars/1/tpms_pressure_fr": "2.8",
-		"teslamate/cars/1/tpms_pressure_rl": "2.8",
-		"teslamate/cars/1/tpms_pressure_rr": "2.8",
+		"teslamate/cars/1/tpms_pressure_fl":      "2.8",
+		"teslamate/cars/1/tpms_pressure_fr":      "2.8",
+		"teslamate/cars/1/tpms_pressure_rl":      "2.8",
+		"teslamate/cars/1/tpms_pressure_rr":      "2.8",
+		"teslamate/cars/1/tpms_soft_warning_fl": "false",
+		"teslamate/cars/1/tpms_soft_warning_fr": "false",
+		"teslamate/cars/1/tpms_soft_warning_rl": "false",
+		"teslamate/cars/1/tpms_soft_warning_rr": "false",
 	}
 
 	t.Run("should not alert if topic is wrong", func(t *testing.T) {
@@ -77,6 +81,34 @@ func TestTPMSHandler(t *testing.T) {
 		}
 
 		assert.False(t, alertCalled, "Expected no alert for normal pressures")
+		assert.NotEqual(t, 0.0, handler.data.PressureFL, "Expected TPMSData to remain when no alert is triggered")
+	})
+
+	t.Run("should alert for soft warning", func(t *testing.T) {
+		alertCalled = false
+		handler.data = &TPMSData{}
+		testData := make(map[string]string)
+		for k, v := range allTpmsTopics {
+			testData[k] = v
+		}
+		testData["teslamate/cars/1/tpms_soft_warning_fl"] = "true"
+
+		for topic, payload := range testData {
+			handler.Handle(topic, payload)
+		}
+
+		assert.True(t, alertCalled, "Expected alert for soft warning")
+		assert.Equal(t, 0.0, handler.data.PressureFL, "Expected TPMSData to be reset after alert")
+	})
+
+	t.Run("should not alert for normal pressures and no soft warnings", func(t *testing.T) {
+		alertCalled = false
+		handler.data = &TPMSData{}
+		for topic, payload := range allTpmsTopics {
+			handler.Handle(topic, payload)
+		}
+
+		assert.False(t, alertCalled, "Expected no alert for normal pressures and no soft warnings")
 		assert.NotEqual(t, 0.0, handler.data.PressureFL, "Expected TPMSData to remain when no alert is triggered")
 	})
 }
