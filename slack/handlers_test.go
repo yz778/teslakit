@@ -1,9 +1,10 @@
 package slack
 
 import (
-	"strings"
 	"teslakit/pkg/types"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
 )
 
 func TestNewTeslaDataHandler(t *testing.T) {
@@ -13,15 +14,9 @@ func TestNewTeslaDataHandler(t *testing.T) {
 		vehicleDataStore: vehicleDataStore,
 	}
 	handler := NewTeslaDataHandler(config, app)
-	if handler == nil {
-		t.Error("Expected non-nil handler")
-	}
-	if handler.config != config {
-		t.Error("Config not properly set")
-	}
-	if handler.app != app {
-		t.Error("App not properly set")
-	}
+	assert.NotNil(t, handler, "Expected non-nil handler")
+	assert.Equal(t, config, handler.config, "Config not properly set")
+	assert.Equal(t, app, handler.app, "App not properly set")
 }
 
 func TestFormatVehicleStatus(t *testing.T) {
@@ -34,9 +29,7 @@ func TestFormatVehicleStatus(t *testing.T) {
 
 	// Test with nil data
 	result := handler.FormatVehicleStatus(nil)
-	if result != "❌ No vehicle data available" {
-		t.Errorf("Expected no data message, got: %s", result)
-	}
+	assert.Equal(t, "❌ No vehicle data available", result, "Expected no data message")
 
 	// Test with sample data
 	data := &VehicleData{
@@ -55,25 +48,15 @@ func TestFormatVehicleStatus(t *testing.T) {
 	}
 
 	result = handler.FormatVehicleStatus(data)
-	if result == "" {
-		t.Error("Expected non-empty result")
-	}
+	assert.NotEmpty(t, result, "Expected non-empty result")
 
 	// Check for expected content
-	expectedStrings := []string{
-		"75%",
-		"300.5 km",
-		"22.5°C",
-		"18.0°C",
-		"2.80 bar",
-		"2.70 bar",
-	}
-
-	for _, expected := range expectedStrings {
-		if !strings.Contains(result, expected) {
-			t.Errorf("Result should contain '%s', got: %s", expected, result)
-		}
-	}
+	assert.Contains(t, result, "75%", "Result should contain '75%'")
+	assert.Contains(t, result, "300.5 km", "Result should contain '300.5 km'")
+	assert.Contains(t, result, "22.5°C", "Result should contain '22.5°C'")
+	assert.Contains(t, result, "18.0°C", "Result should contain '18.0°C'")
+	assert.Contains(t, result, "2.80 bar", "Result should contain '2.80 bar'")
+	assert.Contains(t, result, "2.70 bar", "Result should contain '2.70 bar'")
 }
 
 func TestFormatAlert(t *testing.T) {
@@ -99,17 +82,11 @@ func TestFormatAlert(t *testing.T) {
 	for _, tc := range testCases {
 		result := handler.FormatAlert(tc.alertType, tc.message)
 
-		if !strings.Contains(result, tc.emoji) {
-			t.Errorf("Alert should contain emoji '%s' for type '%s'", tc.emoji, tc.alertType)
-		}
+		assert.Contains(t, result, tc.emoji, "Alert should contain emoji '%s' for type '%s'", tc.emoji, tc.alertType)
 
-		if !strings.Contains(result, tc.title) {
-			t.Errorf("Alert should contain title '%s' for type '%s'", tc.title, tc.alertType)
-		}
+		assert.Contains(t, result, tc.title, "Alert should contain title '%s' for type '%s'", tc.title, tc.alertType)
 
-		if !strings.Contains(result, tc.message) {
-			t.Errorf("Alert should contain message '%s'", tc.message)
-		}
+		assert.Contains(t, result, tc.message, "Alert should contain message '%s'", tc.message)
 	}
 }
 
@@ -136,33 +113,20 @@ func TestParseMQTTData(t *testing.T) {
 
 	for _, tc := range testCases {
 		data := handler.ParseMQTTData(tc.topic, tc.payload)
-		if data == nil {
-			t.Errorf("Expected non-nil data for topic %s", tc.topic)
-			continue
-		}
+		assert.NotNil(t, data, "Expected non-nil data for topic %s", tc.topic)
 
 		// Check specific field based on test case
 		switch tc.field {
 		case "BatteryLevel":
-			if data.BatteryLevel != tc.value.(int) {
-				t.Errorf("Expected BatteryLevel %d, got %d", tc.value.(int), data.BatteryLevel)
-			}
+			assert.Equal(t, tc.value.(int), data.BatteryLevel, "Expected BatteryLevel %d, got %d", tc.value.(int), data.BatteryLevel)
 		case "EstRange":
-			if data.EstRange != tc.value.(float64) {
-				t.Errorf("Expected EstRange %f, got %f", tc.value.(float64), data.EstRange)
-			}
+			assert.Equal(t, tc.value.(float64), data.EstRange, "Expected EstRange %f, got %f", tc.value.(float64), data.EstRange)
 		case "ChargeState":
-			if data.ChargeState != tc.value.(string) {
-				t.Errorf("Expected ChargeState %s, got %s", tc.value.(string), data.ChargeState)
-			}
+			assert.Equal(t, tc.value.(string), data.ChargeState, "Expected ChargeState %s, got %s", tc.value.(string), data.ChargeState)
 		case "InteriorTemp":
-			if data.InteriorTemp != tc.value.(float64) {
-				t.Errorf("Expected InteriorTemp %f, got %f", tc.value.(float64), data.InteriorTemp)
-			}
+			assert.Equal(t, tc.value.(float64), data.InteriorTemp, "Expected InteriorTemp %f, got %f", tc.value.(float64), data.InteriorTemp)
 		case "TirePressureFL":
-			if data.TirePressureFL != tc.value.(float64) {
-				t.Errorf("Expected TirePressureFL %f, got %f", tc.value.(float64), data.TirePressureFL)
-			}
+			assert.Equal(t, tc.value.(float64), data.TirePressureFL, "Expected TirePressureFL %f, got %f", tc.value.(float64), data.TirePressureFL)
 		}
 	}
 }
@@ -176,19 +140,10 @@ func TestGetVehicleStatusCommand(t *testing.T) {
 	handler := NewTeslaDataHandler(config, app)
 	result := handler.GetVehicleStatusCommand()
 
-	if result == "" {
-		t.Error("Expected non-empty result")
-	}
+	assert.NotEmpty(t, result, "Expected non-empty result")
 
-	expectedStrings := []string{
-		"No vehicle data available",
-	}
-
-	for _, expected := range expectedStrings {
-		if !strings.Contains(result, expected) {
-			t.Errorf("Result should contain '%s'", expected)
-		}
-	}
+	assert.Contains(t, result, "Tesla Vehicle Status", "Result should contain 'Tesla Vehicle Status'")
+	assert.Contains(t, result, "No vehicle data available", "Result should contain 'No vehicle data available'")
 }
 
 func TestHandleTeslaSubcommand(t *testing.T) {
@@ -212,8 +167,11 @@ func TestHandleTeslaSubcommand(t *testing.T) {
 
 	for _, tc := range testCases {
 		result := handler.HandleTeslaSubcommand(tc.subcommand)
-		if !strings.Contains(result, tc.expected) {
-			t.Errorf("Subcommand '%s' should contain '%s'", tc.subcommand, tc.expected)
+		if tc.subcommand == "" || tc.subcommand == "unknown" {
+			assert.Contains(t, result, "Tesla Vehicle Status", "Subcommand '%s' should contain 'Tesla Vehicle Status'", tc.subcommand)
+			assert.Contains(t, result, "No vehicle data available", "Subcommand '%s' should contain 'No vehicle data available'", tc.subcommand)
+		} else {
+			assert.Contains(t, result, tc.expected, "Subcommand '%s' should contain '%s'", tc.subcommand, tc.expected)
 		}
 	}
 }

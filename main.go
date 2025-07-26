@@ -7,7 +7,6 @@ import (
 	"net/smtp"
 	"os"
 	"os/signal"
-	"strconv"
 	"syscall"
 	"time"
 
@@ -18,91 +17,32 @@ import (
 
 	mqtt "github.com/eclipse/paho.mqtt.golang"
 	"github.com/google/uuid"
-	"github.com/joho/godotenv"
-	"gopkg.in/yaml.v2"
 )
 
 var (
-	config    types.Config
+	appConfig *types.Config
 	geofences []types.Geofence
 )
 
 func init() {
 	var err error
+
+	// Load configuration using new envconfig system with fallback
+	appConfig = config.LoadConfigWithFallback()
+
+	// Generate unique client ID for MQTT
+	appConfig.MQTT.ClientID = uuid.New().String()
+
+	// Load geofences
 	geofences, err = config.LoadGeofences("geofence.yaml")
 	if err != nil {
 		log.Printf("Could not load geofence.yaml, proceeding without geofence data: %v", err)
 	}
-	if err := godotenv.Load(); err == nil {
-		log.Println("Loading .env file")
-	}
-
-	config.MQTT.BrokerURL = getEnvAsString("MQTT_BROKER_URL", "")
-	config.MQTT.ClientID = uuid.New().String()
-	config.MQTT.Topic = getEnvAsString("MQTT_TOPIC", "teslamate/cars/1")
-	config.MQTT.Username = getEnvAsString("MQTT_USERNAME", "")
-	config.MQTT.Password = getEnvAsString("MQTT_PASSWORD", "")
-	config.Slack.BotToken = getEnvAsString("SLACK_BOT_TOKEN", "")
-	config.Slack.AppToken = getEnvAsString("SLACK_APP_TOKEN", "")
-	config.Slack.AlertChannel = getEnvAsString("SLACK_ALERT_CHANNEL", "")
-	config.Slack.Debug = getEnvAsBool("SLACK_DEBUG", false)
-	config.Email.SMTPPort = getEnvAsInt("EMAIL_SMTP_PORT", 587)
-	config.Email.SMTPUsername = getEnvAsString("EMAIL_SMTP_USERNAME", "")
-	config.Email.SMTPPassword = getEnvAsString("EMAIL_SMTP_PASSWORD", "")
-	config.Email.SMTPHost = getEnvAsString("EMAIL_SMTP_HOST", "")
-	config.Email.From = getEnvAsString("EMAIL_FROM", "")
-	config.Email.To = getEnvAsString("EMAIL_TO", "")
-	config.Geoapify.APIKey = getEnvAsString("GEOAPIFY_API_KEY", "")
-	config.Postgres.Host = getEnvAsString("POSTGRES_HOST", "localhost")
-	config.Postgres.Port = getEnvAsInt("POSTGRES_PORT", 5432)
-	config.Postgres.User = getEnvAsString("POSTGRES_USER", "")
-	config.Postgres.Password = getEnvAsString("POSTGRES_PASSWORD", "")
-	config.Postgres.DBName = getEnvAsString("POSTGRES_DBNAME", "teslamate")
-	config.Alerts.Range.ThresholdKm = getEnvAsInt("ALERT_RANGE_THRESHOLD_KM", 100)
-	config.Alerts.Range.Increment = getEnvAsInt("ALERT_RANGE_INCREMENT", 10)
-	config.Alerts.InteriorTemp.ThresholdC = getEnvAsInt("ALERT_INTERIOR_TEMP_THRESHOLD_C", 35)
-	config.Alerts.InteriorTemp.Increment = getEnvAsInt("ALERT_INTERIOR_TEMP_INCREMENT", 2)
-	config.Alerts.TPMS.LowPressureBar = getEnvAsFloat("ALERT_TPMS_LOW_PRESSURE_BAR", 2.75)
-	config.Alerts.TPMS.DeviationBar = getEnvAsFloat("ALERT_TPMS_DEVIATION_BAR", 0.2)
-}
-
-func getEnvAsBool(key string, defaultValue bool) bool {
-	if valueStr := os.Getenv(key); valueStr != "" {
-		if value, err := strconv.ParseBool(valueStr); err == nil {
-			return value
-		}
-	}
-	return defaultValue
-}
-
-func getEnvAsString(key string, defaultValue string) string {
-	if value := os.Getenv(key); value != "" {
-		return value
-	}
-	return defaultValue
-}
-
-func getEnvAsInt(key string, defaultValue int) int {
-	if valueStr := os.Getenv(key); valueStr != "" {
-		if value, err := strconv.Atoi(valueStr); err == nil {
-			return value
-		}
-	}
-	return defaultValue
-}
-
-func getEnvAsFloat(key string, defaultValue float64) float64 {
-	if valueStr := os.Getenv(key); valueStr != "" {
-		if value, err := strconv.ParseFloat(valueStr, 64); err == nil {
-			return value
-		}
-	}
-	return defaultValue
 }
 
 // sendEmailAlert sends an email alert.
 func sendEmailAlert(subject, message string) {
-	if config.Email.SMTPHost == "" || config.Email.From == "" || config.Email.To == "" {
+	if appConfig.Email.SMTPHost == "" || appConfig.Email.From == "" || appConfig.Email.To == "" {
 		log.Println("Email configuration is incomplete. Skipping email alert.")
 		return
 	}
@@ -114,23 +54,23 @@ func sendEmailAlert(subject, message string) {
 		"From: %s\r\n"+
 			"To: %s\r\n"+
 			"Subject: %s\r\n\r\n%s",
-		config.Email.From,
-		config.Email.To,
+		appConfig.Email.From,
+		appConfig.Email.To,
 		subject,
 		message)
 
 	// SMTP authentication
 	var auth smtp.Auth
-	if config.Email.SMTPUsername != "" && config.Email.SMTPPassword != "" {
-		auth = smtp.PlainAuth("", config.Email.SMTPUsername, config.Email.SMTPPassword, config.Email.SMTPHost)
+	if appConfig.Email.SMTPUsername != "" && appConfig.Email.SMTPPassword != "" {
+		auth = smtp.PlainAuth("", appConfig.Email.SMTPUsername, appConfig.Email.SMTPPassword, appConfig.Email.SMTPHost)
 	}
 
 	// Send email
 	err := smtp.SendMail(
-		fmt.Sprintf("%s:%d", config.Email.SMTPHost, config.Email.SMTPPort),
+		fmt.Sprintf("%s:%d", appConfig.Email.SMTPHost, appConfig.Email.SMTPPort),
 		auth,
-		config.Email.From,
-		[]string{config.Email.To},
+		appConfig.Email.From,
+		[]string{appConfig.Email.To},
 		[]byte(body),
 	)
 
@@ -150,7 +90,7 @@ func main() {
 	vehicleDataStore := types.NewVehicleDataStore()
 
 	// Initialize Slack app
-	slackApp := slack.NewSlackApp(&config, vehicleDataStore)
+	slackApp := slack.NewSlackApp(appConfig, vehicleDataStore)
 
 	// Start Slack app in a goroutine if configured
 	if slackApp != nil {
@@ -162,10 +102,10 @@ func main() {
 		log.Println("Slack app started")
 	}
 
-	log.Printf("Connecting to %s as %s", config.MQTT.BrokerURL, config.MQTT.ClientID)
-	opts := mqtt.NewClientOptions().AddBroker(config.MQTT.BrokerURL).SetClientID(config.MQTT.ClientID)
-	opts.SetUsername(config.MQTT.Username)
-	opts.SetPassword(config.MQTT.Password)
+	log.Printf("Connecting to %s as %s", appConfig.MQTT.BrokerURL, appConfig.MQTT.ClientID)
+	opts := mqtt.NewClientOptions().AddBroker(appConfig.MQTT.BrokerURL).SetClientID(appConfig.MQTT.ClientID)
+	opts.SetUsername(appConfig.MQTT.Username)
+	opts.SetPassword(appConfig.MQTT.Password)
 
 	var client mqtt.Client
 	for {
@@ -180,7 +120,7 @@ func main() {
 	}
 
 	sharedDeps := &handlers.SharedDependencies{
-		Config:           &config,
+		Config:           appConfig,
 		AlertFunc:        func(message string) { alertAll(message, slackApp) },
 		VehicleDataStore: vehicleDataStore,
 	}
@@ -210,14 +150,14 @@ func main() {
 		}
 	}
 
-	if token := client.Subscribe(config.MQTT.Topic+"/#", 0, func(client mqtt.Client, msg mqtt.Message) {
+	if token := client.Subscribe(appConfig.MQTT.Topic+"/#", 0, func(client mqtt.Client, msg mqtt.Message) {
 		log.Printf("MQTT message received: Topic=%s, Payload=%s", msg.Topic(), string(msg.Payload()))
 		handleMqttMessage(msg.Topic(), string(msg.Payload()))
 	}); token.Wait() && token.Error() != nil {
-		log.Fatalf("Failed to subscribe to topic %s: %v", config.MQTT.Topic, token.Error())
+		log.Fatalf("Failed to subscribe to topic %s: %v", appConfig.MQTT.Topic, token.Error())
 	}
 
-	log.Printf("Subscribed to topic: %s", config.MQTT.Topic)
+	log.Printf("Subscribed to topic: %s", appConfig.MQTT.Topic)
 
 	// Setup signal channel to listen for termination signals
 	sigs := make(chan os.Signal, 1)

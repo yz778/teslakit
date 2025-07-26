@@ -15,8 +15,8 @@ import (
 
 // PostgresHandler handles database notifications.
 type PostgresHandler struct {
-	deps       *SharedDependencies
-	db         *sqlx.DB
+	deps        *SharedDependencies
+	db          *sqlx.DB
 	allHandlers *[]Handler
 }
 
@@ -36,8 +36,8 @@ func NewPostgresHandler(deps *SharedDependencies, allHandlers *[]Handler) (*Post
 	}
 
 	return &PostgresHandler{
-		deps:       deps,
-		db:         db,
+		deps:        deps,
+		db:          db,
 		allHandlers: allHandlers,
 	}, nil
 }

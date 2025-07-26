@@ -3,6 +3,8 @@ package handlers
 import (
 	"teslakit/pkg/types"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
 )
 
 func TestTPMSHandler(t *testing.T) {
@@ -28,43 +30,31 @@ func TestTPMSHandler(t *testing.T) {
 	handler := NewTPMSHandler(deps)
 
 	allTpmsTopics := map[string]string{
-		"teslamate/cars/1/tpms_pressure_fl":     "2.8",
-		"teslamate/cars/1/tpms_pressure_fr":     "2.8",
-		"teslamate/cars/1/tpms_pressure_rl":     "2.8",
-		"teslamate/cars/1/tpms_pressure_rr":     "2.8",
-		"teslamate/cars/1/tpms_soft_warning_fl": "false",
-		"teslamate/cars/1/tpms_soft_warning_fr": "false",
-		"teslamate/cars/1/tpms_soft_warning_rl": "false",
-		"teslamate/cars/1/tpms_soft_warning_rr": "false",
+		"teslamate/cars/1/tpms_pressure_fl": "2.8",
+		"teslamate/cars/1/tpms_pressure_fr": "2.8",
+		"teslamate/cars/1/tpms_pressure_rl": "2.8",
+		"teslamate/cars/1/tpms_pressure_rr": "2.8",
 	}
 
 	t.Run("should not alert if topic is wrong", func(t *testing.T) {
 		alertCalled = false
-		handler.data = make(map[string]string)
+		handler.data = &TPMSData{}
 		handler.Handle("wrong/topic", "2.8")
-		if len(handler.data) != 0 {
-			t.Error("Expected no state change for wrong topic")
-		}
-		if alertCalled {
-			t.Error("Expected no alert for wrong topic")
-		}
+		assert.Equal(t, 0.0, handler.data.PressureFL, "Expected no state change for wrong topic")
+		assert.False(t, alertCalled, "Expected no alert for wrong topic")
 	})
 
 	t.Run("should not alert if all data is not present", func(t *testing.T) {
 		alertCalled = false
-		handler.data = make(map[string]string)
+		handler.data = &TPMSData{}
 		handler.Handle("teslamate/cars/1/tpms_pressure_fl", "2.8")
-		if len(handler.data) != 1 {
-			t.Error("Expected data to be stored")
-		}
-		if alertCalled {
-			t.Error("Expected no alert when data is incomplete")
-		}
+		assert.Equal(t, 2.8, handler.data.PressureFL, "Expected data to be stored")
+		assert.False(t, alertCalled, "Expected no alert when data is incomplete")
 	})
 
 	t.Run("should alert for low pressure", func(t *testing.T) {
 		alertCalled = false
-		handler.data = make(map[string]string)
+		handler.data = &TPMSData{}
 		testData := make(map[string]string)
 		for k, v := range allTpmsTopics {
 			testData[k] = v
@@ -75,26 +65,18 @@ func TestTPMSHandler(t *testing.T) {
 			handler.Handle(topic, payload)
 		}
 
-		if !alertCalled {
-			t.Error("Expected alert for low pressure")
-		}
-		if len(handler.data) != 0 {
-			t.Error("Expected TPMSData to be reset after alert")
-		}
+		assert.True(t, alertCalled, "Expected alert for low pressure")
+		assert.Equal(t, 0.0, handler.data.PressureFL, "Expected TPMSData to be reset after alert")
 	})
 
 	t.Run("should not alert for normal pressures", func(t *testing.T) {
 		alertCalled = false
-		handler.data = make(map[string]string)
+		handler.data = &TPMSData{}
 		for topic, payload := range allTpmsTopics {
 			handler.Handle(topic, payload)
 		}
 
-		if alertCalled {
-			t.Error("Expected no alert for normal pressures")
-		}
-		if len(handler.data) == 0 {
-			t.Error("Expected TPMSData to remain when no alert is triggered")
-		}
+		assert.False(t, alertCalled, "Expected no alert for normal pressures")
+		assert.NotEqual(t, 0.0, handler.data.PressureFL, "Expected TPMSData to remain when no alert is triggered")
 	})
 }
