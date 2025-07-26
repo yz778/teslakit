@@ -96,9 +96,7 @@ type VehicleDataStore struct {
 // NewVehicleDataStore creates a new vehicle data store
 func NewVehicleDataStore() *VehicleDataStore {
 	return &VehicleDataStore{
-		data: &VehicleData{
-			LastUpdated: time.Now(),
-		},
+		data: &VehicleData{},
 	}
 }
 
