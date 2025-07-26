@@ -5,87 +5,135 @@ import (
 	"log"
 	"math"
 	"strconv"
-	"strings"
 	"sync"
 )
 
+// TPMSData holds parsed TPMS values for efficient processing
+type TPMSData struct {
+	PressureFL    float64
+	PressureFR    float64
+	PressureRL    float64
+	PressureRR    float64
+	SoftWarningFL bool
+	SoftWarningFR bool
+	SoftWarningRL bool
+	SoftWarningRR bool
+	HasAllData    bool
+}
+
 // TPMSHandler checks for low tire pressure and significant deviation.
 type TPMSHandler struct {
-	deps *SharedDependencies
-	data map[string]string // Internal state for this handler
-	mu   sync.Mutex        // Mutex for this handler's state
+	deps       *SharedDependencies
+	data       *TPMSData           // Structured data storage
+	tpmsTopics map[string]struct{} // O(1) topic lookup
+	mu         sync.Mutex          // Mutex for this handler's state
 }
 
 // NewTPMSHandler creates a new TPMSHandler.
 func NewTPMSHandler(deps *SharedDependencies) *TPMSHandler {
+	// Create topic lookup map for O(1) performance
+	tpmsTopics := map[string]struct{}{
+		deps.Config.MQTT.Topic + "/tpms_soft_warning_fl": {},
+		deps.Config.MQTT.Topic + "/tpms_soft_warning_rl": {},
+		deps.Config.MQTT.Topic + "/tpms_soft_warning_fr": {},
+		deps.Config.MQTT.Topic + "/tpms_soft_warning_rr": {},
+		deps.Config.MQTT.Topic + "/tpms_pressure_fl":     {},
+		deps.Config.MQTT.Topic + "/tpms_pressure_rl":     {},
+		deps.Config.MQTT.Topic + "/tpms_pressure_fr":     {},
+		deps.Config.MQTT.Topic + "/tpms_pressure_rr":     {},
+	}
+
 	return &TPMSHandler{
-		deps: deps,
-		data: make(map[string]string),
+		deps:       deps,
+		data:       &TPMSData{},
+		tpmsTopics: tpmsTopics,
 	}
 }
 
 // Handle processes MQTT messages for TPMS alerts.
 func (h *TPMSHandler) Handle(topic string, payload string) {
-	TPMS_TOPICS := []string{
-		h.deps.Config.MQTT.Topic + "/tpms_soft_warning_fl",
-		h.deps.Config.MQTT.Topic + "/tpms_soft_warning_rl",
-		h.deps.Config.MQTT.Topic + "/tpms_soft_warning_fr",
-		h.deps.Config.MQTT.Topic + "/tpms_soft_warning_rr",
-		h.deps.Config.MQTT.Topic + "/tpms_pressure_fl",
-		h.deps.Config.MQTT.Topic + "/tpms_pressure_rl",
-		h.deps.Config.MQTT.Topic + "/tpms_pressure_fr",
-		h.deps.Config.MQTT.Topic + "/tpms_pressure_rr",
-	}
-
-	isTPMSTopic := false
-	for _, t := range TPMS_TOPICS {
-		if topic == t {
-			isTPMSTopic = true
-			break
-		}
-	}
-	if !isTPMSTopic {
+	// O(1) topic lookup
+	if _, exists := h.tpmsTopics[topic]; !exists {
 		return
 	}
 
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
-	h.data[topic] = payload
-
-	hasAllData := true
-	for _, t := range TPMS_TOPICS {
-		if h.data[t] == "" {
-			hasAllData = false
-			break
+	// Parse and store values immediately based on topic
+	switch topic {
+	case h.deps.Config.MQTT.Topic + "/tpms_pressure_fl":
+		if val, err := strconv.ParseFloat(payload, 64); err == nil {
+			h.data.PressureFL = val
+		} else {
+			log.Printf("Error parsing TPMS FL pressure: %v", err)
+			return
+		}
+	case h.deps.Config.MQTT.Topic + "/tpms_pressure_fr":
+		if val, err := strconv.ParseFloat(payload, 64); err == nil {
+			h.data.PressureFR = val
+		} else {
+			log.Printf("Error parsing TPMS FR pressure: %v", err)
+			return
+		}
+	case h.deps.Config.MQTT.Topic + "/tpms_pressure_rl":
+		if val, err := strconv.ParseFloat(payload, 64); err == nil {
+			h.data.PressureRL = val
+		} else {
+			log.Printf("Error parsing TPMS RL pressure: %v", err)
+			return
+		}
+	case h.deps.Config.MQTT.Topic + "/tpms_pressure_rr":
+		if val, err := strconv.ParseFloat(payload, 64); err == nil {
+			h.data.PressureRR = val
+		} else {
+			log.Printf("Error parsing TPMS RR pressure: %v", err)
+			return
+		}
+	case h.deps.Config.MQTT.Topic + "/tpms_soft_warning_fl":
+		if val, err := strconv.ParseBool(payload); err == nil {
+			h.data.SoftWarningFL = val
+		} else {
+			log.Printf("Error parsing TPMS FL soft warning: %v", err)
+			return
+		}
+	case h.deps.Config.MQTT.Topic + "/tpms_soft_warning_fr":
+		if val, err := strconv.ParseBool(payload); err == nil {
+			h.data.SoftWarningFR = val
+		} else {
+			log.Printf("Error parsing TPMS FR soft warning: %v", err)
+			return
+		}
+	case h.deps.Config.MQTT.Topic + "/tpms_soft_warning_rl":
+		if val, err := strconv.ParseBool(payload); err == nil {
+			h.data.SoftWarningRL = val
+		} else {
+			log.Printf("Error parsing TPMS RL soft warning: %v", err)
+			return
+		}
+	case h.deps.Config.MQTT.Topic + "/tpms_soft_warning_rr":
+		if val, err := strconv.ParseBool(payload); err == nil {
+			h.data.SoftWarningRR = val
+		} else {
+			log.Printf("Error parsing TPMS RR soft warning: %v", err)
+			return
 		}
 	}
 
-	if !hasAllData {
+	// Check if we have all required data (non-zero pressures indicate data received)
+	h.data.HasAllData = h.data.PressureFL > 0 && h.data.PressureFR > 0 &&
+		h.data.PressureRL > 0 && h.data.PressureRR > 0
+
+	if !h.data.HasAllData {
 		return
 	}
 
-	pressures := make(map[string]float64)
-	var parseErr error
-	pressures["fl"], parseErr = strconv.ParseFloat(h.data[h.deps.Config.MQTT.Topic+"/tpms_pressure_fl"], 64)
-	if parseErr != nil {
-		log.Printf("Error parsing TPMS FL pressure: %v", parseErr)
-		return
-	}
-	pressures["fr"], parseErr = strconv.ParseFloat(h.data[h.deps.Config.MQTT.Topic+"/tpms_pressure_fr"], 64)
-	if parseErr != nil {
-		log.Printf("Error parsing TPMS FR pressure: %v", parseErr)
-		return
-	}
-	pressures["rl"], parseErr = strconv.ParseFloat(h.data[h.deps.Config.MQTT.Topic+"/tpms_pressure_rl"], 64)
-	if parseErr != nil {
-		log.Printf("Error parsing TPMS RL pressure: %v", parseErr)
-		return
-	}
-	pressures["rr"], parseErr = strconv.ParseFloat(h.data[h.deps.Config.MQTT.Topic+"/tpms_pressure_rr"], 64)
-	if parseErr != nil {
-		log.Printf("Error parsing TPMS RR pressure: %v", parseErr)
-		return
+	// Create pressures map for existing logic compatibility
+	pressures := map[string]float64{
+		"fl": h.data.PressureFL,
+		"fr": h.data.PressureFR,
+		"rl": h.data.PressureRL,
+		"rr": h.data.PressureRR,
 	}
 
 	tireNames := map[string]string{"fl": "Front Left", "fr": "Front Right", "rl": "Rear Left", "rr": "Rear Right"}
@@ -112,20 +160,36 @@ func (h *TPMSHandler) Handle(topic string, payload string) {
 		}
 	}
 
+	// Check 3: Soft Warnings
+	if h.data.SoftWarningFL {
+		alertReasons = append(alertReasons, "Soft Warning: Front Left tire.")
+	}
+	if h.data.SoftWarningFR {
+		alertReasons = append(alertReasons, "Soft Warning: Front Right tire.")
+	}
+	if h.data.SoftWarningRL {
+		alertReasons = append(alertReasons, "Soft Warning: Rear Left tire.")
+	}
+	if h.data.SoftWarningRR {
+		alertReasons = append(alertReasons, "Soft Warning: Rear Right tire.")
+	}
+
 	if len(alertReasons) > 0 {
 		// Get vehicle data for additional insights
 		vehicleData := h.deps.VehicleDataStore.GetVehicleData()
-		var message string
+
+		title := "Model X TPMS Alert ⚠️"
+		var contextLines []string
+
 		if vehicleData != nil {
-			message = fmt.Sprintf("Model X TPMS Alert ⚠️\n- %s\n• %s\n• %s",
-				strings.Join(alertReasons, "\n- "),
-				vehicleData.GetOpeningsStatus(),
-				vehicleData.GetSecurityStatus())
-		} else {
-			message = fmt.Sprintf("Model X TPMS Alert ⚠️\n- %s", strings.Join(alertReasons, "\n- "))
+			contextLines = append(contextLines, vehicleData.GetOpeningsStatus())
+			contextLines = append(contextLines, vehicleData.GetSecurityStatus())
 		}
 
+		message := formatListAlert(title, alertReasons, contextLines...)
 		h.deps.AlertFunc(message)
-		h.data = make(map[string]string) // Clear TPMS data after alert
+
+		// Reset TPMS data after alert
+		h.data = &TPMSData{}
 	}
 }

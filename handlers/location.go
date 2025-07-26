@@ -11,12 +11,12 @@ import (
 
 // LocationHandler handles geofence alerts.
 type LocationHandler struct {
-	deps           *SharedDependencies
-	geofences      []types.Geofence
-	mu             sync.Mutex
-	lastLatitude   *float64
-	lastLongitude  *float64
-	presence       map[string]bool // key: geofence name, value: is present
+	deps          *SharedDependencies
+	geofences     []types.Geofence
+	mu            sync.Mutex
+	lastLatitude  *float64
+	lastLongitude *float64
+	presence      map[string]bool // key: geofence name, value: is present
 }
 
 // NewLocationHandler creates a new LocationHandler.

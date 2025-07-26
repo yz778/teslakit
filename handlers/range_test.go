@@ -3,6 +3,8 @@ package handlers
 import (
 	"teslakit/pkg/types"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
 )
 
 func TestRangeHandler(t *testing.T) {
@@ -31,36 +33,25 @@ func TestRangeHandler(t *testing.T) {
 	t.Run("should not alert if topic is wrong", func(t *testing.T) {
 		alertCalled = false
 		handler.Handle("wrong/topic", "99")
-		if handler.lastAlerted != nil {
-			t.Error("Expected no state change for wrong topic")
-		}
-		if alertCalled {
-			t.Error("Expected no alert for wrong topic")
-		}
+		assert.Nil(t, handler.lastAlerted, "Expected no state change for wrong topic")
+		assert.False(t, alertCalled, "Expected no alert for wrong topic")
 	})
 
 	t.Run("should not alert if range is above threshold", func(t *testing.T) {
 		alertCalled = false
 		handler.lastAlerted = nil
 		handler.Handle(topic, "150")
-		if handler.lastAlerted != nil {
-			t.Error("Expected no alert for range above threshold")
-		}
-		if alertCalled {
-			t.Error("Expected no alert for range above threshold")
-		}
+		assert.Nil(t, handler.lastAlerted, "Expected no alert for range above threshold")
+		assert.False(t, alertCalled, "Expected no alert for range above threshold")
 	})
 
 	t.Run("should alert when range drops below threshold for the first time", func(t *testing.T) {
 		alertCalled = false
 		handler.lastAlerted = nil
 		handler.Handle(topic, "99")
-		if handler.lastAlerted == nil || *handler.lastAlerted != 99.0 {
-			t.Error("Expected range to be set to 99 after first alert")
-		}
-		if !alertCalled {
-			t.Error("Expected alert to be called")
-		}
+		assert.NotNil(t, handler.lastAlerted, "Expected range to be set after first alert")
+		assert.Equal(t, 99.0, *handler.lastAlerted, "Expected range to be set to 99 after first alert")
+		assert.True(t, alertCalled, "Expected alert to be called")
 	})
 
 	t.Run("should not re-alert if range decreases but not by increment amount", func(t *testing.T) {
@@ -69,9 +60,7 @@ func TestRangeHandler(t *testing.T) {
 		handler.Handle(topic, "99")
 		alertCalled = false // Reset after first alert
 		handler.Handle(topic, "95")
-		if alertCalled {
-			t.Error("Expected no re-alert for small decrease")
-		}
+		assert.False(t, alertCalled, "Expected no re-alert for small decrease")
 	})
 
 	t.Run("should re-alert when range drops by increment amount", func(t *testing.T) {
@@ -80,20 +69,14 @@ func TestRangeHandler(t *testing.T) {
 		handler.Handle(topic, "99")
 		alertCalled = false // Reset after first alert
 		handler.Handle(topic, "89")
-		if !alertCalled {
-			t.Error("Expected re-alert when range drops by increment")
-		}
+		assert.True(t, alertCalled, "Expected re-alert when range drops by increment")
 	})
 
 	t.Run("should handle invalid payload gracefully", func(t *testing.T) {
 		alertCalled = false
 		handler.lastAlerted = nil
 		handler.Handle(topic, "invalid")
-		if handler.lastAlerted != nil {
-			t.Error("Expected no state change for invalid payload")
-		}
-		if alertCalled {
-			t.Error("Expected no alert for invalid payload")
-		}
+		assert.Nil(t, handler.lastAlerted, "Expected no state change for invalid payload")
+		assert.False(t, alertCalled, "Expected no alert for invalid payload")
 	})
 }

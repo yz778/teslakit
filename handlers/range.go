@@ -46,20 +46,20 @@ func (h *RangeHandler) Handle(topic string, payload string) {
 
 		// Get vehicle data for additional insights
 		vehicleData := h.deps.VehicleDataStore.GetVehicleData()
-		var message string
+
+		mainMessage := fmt.Sprintf("Model X Low Range 🪫 %.2f KM", currentRange)
+		var contextLines []string
+
 		if vehicleData != nil {
-			message = fmt.Sprintf("Model X Low Range 🪫 %.2f KM\n• %s\n• %s",
-				currentRange,
-				vehicleData.GetOpeningsStatus(),
-				vehicleData.GetSecurityStatus())
+			contextLines = append(contextLines, vehicleData.GetOpeningsStatus())
+			contextLines = append(contextLines, vehicleData.GetSecurityStatus())
 
 			if chargingInfo := vehicleData.GetChargingInsights(); chargingInfo != "" {
-				message += "\n• " + chargingInfo
+				contextLines = append(contextLines, chargingInfo)
 			}
-		} else {
-			message = fmt.Sprintf("Model X Low Range 🪫 %.2f KM", currentRange)
 		}
 
+		message := formatAlertWithContext(mainMessage, contextLines...)
 		h.deps.AlertFunc(message)
 	}
 }

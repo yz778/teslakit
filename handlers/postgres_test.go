@@ -1,22 +1,21 @@
 package handlers
 
 import (
-	"fmt"
 	"os"
 	"sync"
+	"teslakit/pkg/config"
+
 	"testing"
-	"teslakit/pkg/types"
 	"time"
 
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/jmoiron/sqlx"
+	"github.com/stretchr/testify/assert"
 )
 
 func TestPostgresHandler(t *testing.T) {
 	mockDB, mock, err := sqlmock.New()
-	if err != nil {
-		t.Fatalf("an error '%s' was not expected when opening a stub database connection", err)
-	}
+	assert.NoError(t, err, "an error '%s' was not expected when opening a stub database connection")
 	defer mockDB.Close()
 
 	sqlxDB := sqlx.NewDb(mockDB, "sqlmock")
@@ -32,22 +31,15 @@ func TestPostgresHandler(t *testing.T) {
 		alertMessage = message
 	}
 
+	cfg := config.LoadConfigWithFallback()
+	cfg.Postgres.Host = "localhost"
+	cfg.Postgres.Port = 5432
+	cfg.Postgres.User = "test"
+	cfg.Postgres.Password = "password"
+	cfg.Postgres.DBName = "teslamate"
+
 	deps := &SharedDependencies{
-		Config: &types.Config{
-			Postgres: struct {
-				Host     string
-				Port     int
-				User     string
-				Password string
-				DBName   string
-			}{
-				Host:     "localhost",
-				Port:     5432,
-				User:     "test",
-				Password: "password",
-				DBName:   "teslamate",
-			},
-		},
+		Config:    cfg,
 		AlertFunc: alertFunc,
 	}
 
@@ -57,8 +49,8 @@ func TestPostgresHandler(t *testing.T) {
 	}
 
 	handler := &PostgresHandler{
-		deps:       deps,
-		db:         sqlxDB,
+		deps:        deps,
+		db:          sqlxDB,
 		allHandlers: &allHandlers,
 	}
 
@@ -68,43 +60,33 @@ func TestPostgresHandler(t *testing.T) {
 	mock.ExpectQuery("^select (.+) from drives d").WithArgs("1").WillReturnRows(rows)
 
 	// Create a temporary geofence file for testing
-	geofenceFile, err := os.Create("geofence_test.yaml")
-	if err != nil {
-		t.Fatalf("Failed to create test geofence file: %v", err)
-	}
+geofenceFile, err := os.CreateTemp("", "geofence_test_*.yaml")
+assert.NoError(t, err, "Failed to create test geofence file")
+defer os.Remove(geofenceFile.Name())
+geofenceFile.WriteString("- name: \"Test\"\n  latitude: 1.0\n  longitude: 1.0\n  radius: 1.0")
+geofenceFile.Close()
+
+handler.handleNotification("1", geofenceFile.Name())
 	defer os.Remove(geofenceFile.Name())
 	geofenceFile.WriteString("- name: \"Test\"\n  latitude: 1.0\n  longitude: 1.0\n  radius: 1.0")
 	geofenceFile.Close()
 
 	handler.handleNotification("1", geofenceFile.Name())
 
-	if len(locationHandler.geofences) != 1 {
-		t.Errorf("Expected 1 geofence, but got %d", len(locationHandler.geofences))
-	}
+	assert.Len(t, locationHandler.geofences, 1, "Expected 1 geofence")
 
 	alertMutex.Lock()
-	expectedMessage := fmt.Sprintf(
-		"🚗 New Drive detected for %s!\n"+
-			"From: %s\n"+
-			"To: %s\n"+
-			"Distance: %.2f km\n"+
-			"Duration: %d min\n"+
-			"Max Speed: %d km/h\n"+
-			"Avg Outside Temp: %.1f°C\n"+
-			"Avg Inside Temp: %.1f°C\n"+
-			"Range used: %.2f km",
-		"My Tesla",
-		"Start Location",
-		"End Location",
-		50.00,
-		30,
-		100,
-		15.0,
-		20.0,
-		50.00,
-	)
-	if alertMessage != expectedMessage {
-		t.Errorf("Expected alert message '%s', but got '%s'", expectedMessage, alertMessage)
-	}
-	alertMutex.Unlock()
+	defer alertMutex.Unlock()
+	assert.Contains(t, alertMessage, "🚗 New Drive detected for My Tesla!", "Alert message should contain drive detection")
+	assert.Contains(t, alertMessage, "From: Start Location", "Alert message should contain start location")
+	assert.Contains(t, alertMessage, "To: End Location", "Alert message should contain end location")
+	assert.Contains(t, alertMessage, "Distance: 50.00 km", "Alert message should contain distance")
+	assert.Contains(t, alertMessage, "Duration: 30 min", "Alert message should contain duration")
+	assert.Contains(t, alertMessage, "Max Speed: 100 km/h", "Alert message should contain max speed")
+	assert.Contains(t, alertMessage, "Avg Outside Temp: 15.0°C", "Alert message should contain avg outside temp")
+	assert.Contains(t, alertMessage, "Avg Inside Temp: 20.0°C", "Alert message should contain avg inside temp")
+	assert.Contains(t, alertMessage, "Range used: 50.00 km", "Alert message should contain range used")
+
+	// Verify that all expectations were met
+	assert.NoError(t, mock.ExpectationsWereMet(), "There were unfulfilled expectations")
 }

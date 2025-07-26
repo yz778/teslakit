@@ -295,7 +295,7 @@ func (h *TeslaDataHandler) GetVehicleStatusCommand() string {
 	latestData := h.GetLatestVehicleData()
 
 	// If we have vehicle data, use FormatVehicleStatus
-	if latestData != nil {
+	if latestData != nil && latestData.BatteryLevel != 0 {
 		return h.FormatVehicleStatus(latestData)
 	}
 

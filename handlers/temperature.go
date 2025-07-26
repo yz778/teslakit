@@ -46,22 +46,22 @@ func (h *TemperatureHandler) Handle(topic string, payload string) {
 
 		// Get vehicle data for additional insights
 		vehicleData := h.deps.VehicleDataStore.GetVehicleData()
-		var message string
+
+		mainMessage := fmt.Sprintf("Model X Interior Temperature 🤒 %.2f°C", currentTemp)
+		var contextLines []string
+
 		if vehicleData != nil {
-			message = fmt.Sprintf("Model X Interior Temperature 🤒 %.2f°C\n• %s\n• %s",
-				currentTemp,
-				vehicleData.GetOpeningsStatus(),
-				vehicleData.GetSecurityStatus())
+			contextLines = append(contextLines, vehicleData.GetOpeningsStatus())
+			contextLines = append(contextLines, vehicleData.GetSecurityStatus())
 
 			if vehicleData.IsClimateOn {
-				message += "\n• Climate is ON"
+				contextLines = append(contextLines, "Climate is ON")
 			} else {
-				message += "\n• Climate is OFF"
+				contextLines = append(contextLines, "Climate is OFF")
 			}
-		} else {
-			message = fmt.Sprintf("Model X Interior Temperature 🤒 %.2f°C", currentTemp)
 		}
 
+		message := formatAlertWithContext(mainMessage, contextLines...)
 		h.deps.AlertFunc(message)
 	}
 }
