@@ -79,8 +79,6 @@ func (app *SlackApp) handleEvents(ctx context.Context) {
 				}
 				go app.handleSlashCommand(cmd, evt.Request)
 
-			
-
 			case socketmode.EventTypeInteractive:
 				// Handle interactive components if needed
 				app.socketClient.Ack(*evt.Request)
@@ -123,8 +121,6 @@ func (app *SlackApp) handleSlashCommand(cmd slack.SlashCommand, req *socketmode.
 	}
 }
 
-
-
 func (app *SlackApp) handleTeslaCommand(cmd slack.SlashCommand) {
 	app.sendTeslaResponse(cmd.ChannelID, cmd.Text, "")
 }
@@ -150,8 +146,6 @@ func (app *SlackApp) sendResponse(channel, text string, blocks []slack.Block, th
 		log.Printf("Failed to post message: %v", err)
 	}
 }
-
-
 
 func (app *SlackApp) sendTeslaResponse(channel, args, threadTs string) {
 	// Send typing indicator first

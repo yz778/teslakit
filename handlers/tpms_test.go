@@ -30,10 +30,10 @@ func TestTPMSHandler(t *testing.T) {
 	handler := NewTPMSHandler(deps)
 
 	allTpmsTopics := map[string]string{
-		"teslamate/cars/1/tpms_pressure_fl":      "2.8",
-		"teslamate/cars/1/tpms_pressure_fr":      "2.8",
-		"teslamate/cars/1/tpms_pressure_rl":      "2.8",
-		"teslamate/cars/1/tpms_pressure_rr":      "2.8",
+		"teslamate/cars/1/tpms_pressure_fl":     "2.8",
+		"teslamate/cars/1/tpms_pressure_fr":     "2.8",
+		"teslamate/cars/1/tpms_pressure_rl":     "2.8",
+		"teslamate/cars/1/tpms_pressure_rr":     "2.8",
 		"teslamate/cars/1/tpms_soft_warning_fl": "false",
 		"teslamate/cars/1/tpms_soft_warning_fr": "false",
 		"teslamate/cars/1/tpms_soft_warning_rl": "false",
