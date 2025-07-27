@@ -11,22 +11,6 @@ features:
     display_name: iooi
     always_online: false
   slash_commands:
-    - command: /hello
-      description: Get a friendly greeting from the bot
-      usage_hint: Just type /hello
-      should_escape: false
-    - command: /help
-      description: Show all available commands and help information
-      usage_hint: Just type /help
-      should_escape: false
-    - command: /ping
-      description: Check if the bot is responsive
-      usage_hint: Just type /ping
-      should_escape: false
-    - command: /about
-      description: Learn more about this bot
-      usage_hint: Just type /about
-      should_escape: false
     - command: /tesla
       description: Get Tesla vehicle data from TeslaMate
       usage_hint: /tesla
@@ -34,23 +18,14 @@ features:
 oauth_config:
   scopes:
     bot:
-      - app_mentions:read
       - chat:write
       - commands
-      - channels:read
-      - chat:write.customize
-      - users:read
-      - im:history
       - im:read
       - im:write
-      - groups:read
-      - files:write
-      - reactions:write
-      - usergroups:read
+      - im:history
 settings:
   event_subscriptions:
     bot_events:
-      - app_mention
       - im_history_changed
       - message.im
   interactivity:
