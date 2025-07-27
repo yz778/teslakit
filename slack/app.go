@@ -5,12 +5,9 @@ import (
 	"fmt"
 	"log"
 	"os"
-	"regexp"
-	"strings"
 	"teslakit/pkg/types"
 
 	"github.com/slack-go/slack"
-	"github.com/slack-go/slack/slackevents"
 	"github.com/slack-go/slack/socketmode"
 )
 
@@ -82,13 +79,7 @@ func (app *SlackApp) handleEvents(ctx context.Context) {
 				}
 				go app.handleSlashCommand(cmd, evt.Request)
 
-			case socketmode.EventTypeEventsAPI:
-				eventsAPIEvent, ok := evt.Data.(slackevents.EventsAPIEvent)
-				if !ok {
-					log.Printf("Ignored %+v\n", evt)
-					continue
-				}
-				go app.handleEventsAPI(eventsAPIEvent, evt.Request)
+			
 
 			case socketmode.EventTypeInteractive:
 				// Handle interactive components if needed
@@ -121,18 +112,10 @@ func (app *SlackApp) handleSlashCommand(cmd slack.SlashCommand, req *socketmode.
 	app.socketClient.Ack(*req)
 
 	switch cmd.Command {
-	case "/hello":
-		app.handleHelloCommand(cmd)
-	case "/help":
-		app.handleHelpCommand(cmd)
-	case "/ping":
-		app.handlePingCommand(cmd)
-	case "/about":
-		app.handleAboutCommand(cmd)
 	case "/tesla":
 		app.handleTeslaCommand(cmd)
 	default:
-		response := fmt.Sprintf("You said %s", cmd.Text)
+		response := fmt.Sprintf("Unknown command: %s", cmd.Command)
 		_, _, err := app.client.PostMessage(cmd.ChannelID, slack.MsgOptionText(response, false))
 		if err != nil {
 			log.Printf("Failed to post message: %v", err)
@@ -140,107 +123,7 @@ func (app *SlackApp) handleSlashCommand(cmd slack.SlashCommand, req *socketmode.
 	}
 }
 
-// handleEventsAPI handles Events API events
-func (app *SlackApp) handleEventsAPI(event slackevents.EventsAPIEvent, req *socketmode.Request) {
-	app.socketClient.Ack(*req)
 
-	switch event.Type {
-	case slackevents.CallbackEvent:
-		innerEvent := event.InnerEvent
-		switch ev := innerEvent.Data.(type) {
-		case *slackevents.AppMentionEvent:
-			app.handleAppMention(ev)
-		case *slackevents.MessageEvent:
-			app.handleDirectMessage(ev)
-		}
-	}
-}
-
-// handleAppMention handles when the bot is mentioned
-func (app *SlackApp) handleAppMention(event *slackevents.AppMentionEvent) {
-	// Extract command from mention text
-	mentionRegex := `<@[^>]+>\s*(.*)`
-	re := regexp.MustCompile(mentionRegex)
-	matches := re.FindStringSubmatch(event.Text)
-
-	var commandText string
-	if len(matches) > 1 {
-		commandText = strings.TrimSpace(matches[1])
-	}
-
-	app.handleBotResponse(commandText, event.Channel, event.User, "mention", "")
-}
-
-// handleDirectMessage handles direct messages to the bot
-func (app *SlackApp) handleDirectMessage(event *slackevents.MessageEvent) {
-	// Ignore messages from bots (including ourselves)
-	if event.BotID != "" {
-		return
-	}
-
-	// Only respond to direct messages (channel type 'im')
-	if event.ChannelType != "im" {
-		return
-	}
-
-	app.handleBotResponse(event.Text, event.Channel, event.User, "message", "")
-}
-
-// handleBotResponse processes bot responses based on origin and command
-func (app *SlackApp) handleBotResponse(text, channel, userID, origin, threadTs string) {
-	var trigger, triggerArgs string
-
-	parts := strings.Fields(text)
-	if len(parts) > 0 {
-		trigger = parts[0]
-		if len(parts) > 1 {
-			triggerArgs = strings.Join(parts[1:], " ")
-		}
-	}
-
-	// Process trigger action
-	switch strings.ToLower(trigger) {
-	case "hello":
-		response := fmt.Sprintf("Hello there, <@%s>! 👋", userID)
-		app.sendResponse(channel, response, nil, threadTs)
-
-	case "help":
-		app.sendHelpResponse(channel, threadTs)
-
-	case "ping":
-		response := "🏓 Pong! I'm alive and ready to help!"
-		app.sendResponse(channel, response, nil, threadTs)
-
-	case "about":
-		app.sendAboutResponse(channel, threadTs)
-
-	case "tesla":
-		app.sendTeslaResponse(channel, triggerArgs, threadTs)
-
-	default:
-		response := fmt.Sprintf("You said %s", text)
-		app.sendResponse(channel, response, nil, threadTs)
-	}
-}
-
-// Individual command handlers
-func (app *SlackApp) handleHelloCommand(cmd slack.SlashCommand) {
-	response := fmt.Sprintf("Hello there, <@%s>! 👋", cmd.UserID)
-	app.sendResponse(cmd.ChannelID, response, nil, "")
-}
-
-func (app *SlackApp) handleHelpCommand(cmd slack.SlashCommand) {
-	app.sendHelpResponse(cmd.ChannelID, "")
-}
-
-func (app *SlackApp) handlePingCommand(cmd slack.SlashCommand) {
-	response := "🏓 Pong! I'm alive and ready to help!"
-	app.sendResponse(cmd.ChannelID, response, nil, "")
-}
-
-func (app *SlackApp) handleAboutCommand(cmd slack.SlashCommand) {
-	app.sendAboutResponse(cmd.ChannelID, "")
-}
 
 func (app *SlackApp) handleTeslaCommand(cmd slack.SlashCommand) {
 	app.sendTeslaResponse(cmd.ChannelID, cmd.Text, "")
@@ -268,70 +151,7 @@ func (app *SlackApp) sendResponse(channel, text string, blocks []slack.Block, th
 	}
 }
 
-func (app *SlackApp) sendHelpResponse(channel, threadTs string) {
-	blocks := []slack.Block{
-		&slack.SectionBlock{
-			Type: slack.MBTSection,
-			Text: &slack.TextBlockObject{
-				Type: slack.MarkdownType,
-				Text: "*Available Commands:*",
-			},
-		},
-		&slack.SectionBlock{
-			Type: slack.MBTSection,
-			Text: &slack.TextBlockObject{
-				Type: slack.MarkdownType,
-				Text: "• `hello` - Get a friendly greeting\n• `help` - Show this help message\n• `ping` - Check if the bot is responsive\n• `about` - Learn more about this bot\n• `tesla` - Get Tesla vehicle data from TeslaMate\n• `tesla help` - Show Tesla-specific commands",
-			},
-		},
-		&slack.DividerBlock{
-			Type: slack.MBTDivider,
-		},
-		&slack.SectionBlock{
-			Type: slack.MBTSection,
-			Text: &slack.TextBlockObject{
-				Type: slack.MarkdownType,
-				Text: "*Ways to interact:*\n• Use slash commands: `/tesla`\n• Mention me in any channel: `@iooi tesla`\n• Send me a DM: `tesla`\n",
-			},
-		},
-	}
 
-	app.sendResponse(channel, "Here are the available commands:", blocks, threadTs)
-}
-
-func (app *SlackApp) sendAboutResponse(channel, threadTs string) {
-	blocks := []slack.Block{
-		&slack.SectionBlock{
-			Type: slack.MBTSection,
-			Text: &slack.TextBlockObject{
-				Type: slack.MarkdownType,
-				Text: "*About This Bot* 🤖",
-			},
-		},
-		&slack.SectionBlock{
-			Type: slack.MBTSection,
-			Text: &slack.TextBlockObject{
-				Type: slack.MarkdownType,
-				Text: "I'm a Go-powered Slack bot built with the Slack SDK. I'm here to help you monitor your Tesla vehicle through TeslaMate integration!",
-			},
-		},
-		&slack.SectionBlock{
-			Type: slack.MBTSection,
-			Fields: []*slack.TextBlockObject{
-				{
-					Type: slack.MarkdownType,
-					Text: "*Built with:*\n• Go\n• Slack SDK\n• MQTT Integration\n• Socket Mode",
-				},
-				{
-					Type: slack.MarkdownType,
-					Text: "*Features:*\n• Slash commands\n• Event handling\n• Tesla monitoring\n• Real-time alerts",
-				},
-			},
-		},
-	}
-
-	app.sendResponse(channel, "About this bot", blocks, threadTs)
-}
 
 func (app *SlackApp) sendTeslaResponse(channel, args, threadTs string) {
 	// Send typing indicator first

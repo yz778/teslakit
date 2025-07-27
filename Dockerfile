@@ -8,6 +8,7 @@ RUN go mod download
 COPY main.go Makefile ./
 COPY handlers/ handlers/
 COPY pkg/types/ pkg/types/
+COPY pkg/config/ pkg/config/
 COPY slack/ slack/
 RUN make build
 
