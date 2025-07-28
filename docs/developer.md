@@ -21,7 +21,7 @@ graph TD
 
 This is the main entry point of the application. It performs the following steps:
 
-1. **Load configuration:** Loads the application configuration from a `.env` file and `geofence.yaml`.
+1. **Load configuration:** Loads the application configuration from a `.env` file.
 2. **Initialize Slack app:** Initializes the Slack app and starts a goroutine to handle Slack events.
 3. **Initialize MQTT client:** Initializes the MQTT client and connects to the broker.
 4. **Initialize handlers:** Initializes all the message handlers, including `PostgresHandler` which listens for database notifications.
@@ -34,8 +34,9 @@ This is the main entry point of the application. It performs the following steps
 The `handlers/` directory contains the message handlers, which are responsible for processing specific MQTT messages and taking appropriate actions.
 
 - **`handlers/handlers.go`**: Defines the `Handler` interface that all message handlers must implement.
-- **`handlers/location.go`**: Monitors the vehicle's location against predefined geofences and sends alerts upon entry or exit. It also dynamically updates geofences based on Postgres notifications.
-- **`handlers/postgres.go`**: Listens for notifications from the PostgreSQL database (e.g., new drive inserts) and triggers relevant actions, such as sending drive summary alerts and updating geofences in the `LocationHandler`.
+
+
+- **`handlers/postgres.go`**: Listens for notifications from the PostgreSQL database (e.g., new drive inserts) and triggers relevant actions, such as sending drive summary alerts.
 - **`handlers/range.go`**: Monitors the vehicle's estimated battery range and sends an alert if it drops below a configured threshold.
 - **`handlers/temperature.go`**: Monitors the vehicle's interior temperature and sends an alert if it exceeds a configured threshold.
 - **`handlers/tpms.go`**: Monitors the vehicle's tire pressure and sends an alert for low pressure or significant deviation.
@@ -45,8 +46,8 @@ The `handlers/` directory contains the message handlers, which are responsible f
 
 The `pkg/` directory contains shared packages used by the application.
 
-- **`pkg/config/config.go`**: Handles loading application configuration from environment variables and YAML files (e.g., `geofence.yaml`).
-- **`pkg/types/types.go`**: Defines the `Config` struct, which holds all application settings, and other shared data structures like `Geofence` and `Drive`.
+- **`pkg/config/config.go`**: Handles loading application configuration from environment variables.
+- **`pkg/types/types.go`**: Defines the `Config` struct, which holds all application settings, and other shared data structures like `Drive`.
 - **`pkg/types/vehicle_data.go`**: Defines the `VehicleData` struct and the `VehicleDataStore` for managing vehicle data.
 
 ### Slack (`slack/`)

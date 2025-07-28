@@ -121,7 +121,7 @@ func (h *TPMSHandler) Handle(topic string, payload string) {
 		}
 	}
 
-	// Check if we have all required data (non-zero pressures indicate data received)
+	// Update HasAllData after each relevant data point is processed
 	h.data.HasAllData = h.data.PressureFL > 0 && h.data.PressureFR > 0 &&
 		h.data.PressureRL > 0 && h.data.PressureRR > 0
 
