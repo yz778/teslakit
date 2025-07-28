@@ -34,8 +34,7 @@ This is the main entry point of the application. It performs the following steps
 The `handlers/` directory contains the message handlers, which are responsible for processing specific MQTT messages and taking appropriate actions.
 
 - **`handlers/handlers.go`**: Defines the `Handler` interface that all message handlers must implement.
-
-
+- **`handlers/helpers.go`**: Provides helper functions for formatting alert messages.
 - **`handlers/postgres.go`**: Listens for notifications from the PostgreSQL database (e.g., new drive inserts) and triggers relevant actions, such as sending drive summary alerts.
 - **`handlers/range.go`**: Monitors the vehicle's estimated battery range and sends an alert if it drops below a configured threshold.
 - **`handlers/temperature.go`**: Monitors the vehicle's interior temperature and sends an alert if it exceeds a configured threshold.
@@ -66,6 +65,7 @@ The application is configured using a `.env` file. The following sections are av
 - `Slack`: Settings for Slack integration.
 - `Email`: Settings for sending email alerts.
 - `Geoapify`: Settings for the Geoapify location service.
+- `Postgres`: Settings for connecting to the PostgreSQL database.
 - `Alerts`: Settings for various alert thresholds.
 
 ## Database
