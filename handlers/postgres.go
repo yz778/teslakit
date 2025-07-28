@@ -78,7 +78,7 @@ func (h *PostgresHandler) ListenForNotifications() {
 }
 
 func (h *PostgresHandler) handleNotification(driveID string) {
-	log.Printf("New drive inserted: %s", driveID)
+	log.Printf("New drive: %s", driveID)
 	h.sendDriveAlert(driveID)
 }
 

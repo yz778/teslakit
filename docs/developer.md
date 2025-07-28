@@ -73,7 +73,7 @@ The application is configured using a `.env` file. The following sections are av
 The following function and trigger needs to be added to the Teslamate Database
 
 ```postgresql
-CREATE OR REPLACE FUNCTION notify_drives_insert()
+CREATE OR REPLACE FUNCTION notify_drives()
 RETURNS TRIGGER AS $$
 BEGIN
   PERFORM pg_notify('drives_insert', NEW.id::text);
@@ -81,9 +81,8 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-
-CREATE TRIGGER drives_insert_notify
-AFTER INSERT ON drives
+CREATE TRIGGER drives_update_notify
+AFTER UPDATE ON drives
 FOR EACH ROW
-EXECUTE FUNCTION notify_drives_insert();
+EXECUTE FUNCTION notify_drives();
 ```
