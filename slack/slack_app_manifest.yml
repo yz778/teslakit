@@ -1,6 +1,6 @@
 display_information:
-  name: iooi
-  description: iooi bot
+  name: teslakit
+  description: A bot to monitor your Tesla vehicle
   background_color: "#2c2d30"
 features:
   app_home:
@@ -8,7 +8,7 @@ features:
     messages_tab_enabled: true
     messages_tab_read_only_enabled: false
   bot_user:
-    display_name: iooi
+    display_name: teslakit
     always_online: false
   slash_commands:
     - command: /tesla

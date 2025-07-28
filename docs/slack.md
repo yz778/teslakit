@@ -25,13 +25,10 @@
 
 ## Commands Available
 
-- `/hello` - Greeting
-- `/help` - Show help
-- `/ping` - Test connectivity
-- `/about` - Bot information
 - `/tesla` - Vehicle status
 - `/tesla alerts` - Recent alerts
 - `/tesla config` - Configuration
+- `/tesla help` - Show help
 
 ## Features
 
