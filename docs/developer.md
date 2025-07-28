@@ -84,5 +84,6 @@ $$ LANGUAGE plpgsql;
 CREATE TRIGGER drives_update_notify
 AFTER UPDATE ON drives
 FOR EACH ROW
+WHEN (OLD.end_date IS NULL AND NEW.end_date IS NOT NULL)
 EXECUTE FUNCTION notify_drives();
 ```
