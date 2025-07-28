@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"os"
 	"sync"
 	"teslakit/pkg/config"
 
@@ -43,10 +42,7 @@ func TestPostgresHandler(t *testing.T) {
 		AlertFunc: alertFunc,
 	}
 
-	locationHandler := NewLocationHandler(deps, nil)
-	allHandlers := []Handler{
-		locationHandler,
-	}
+	allHandlers := []Handler{}
 
 	handler := &PostgresHandler{
 		deps:        deps,
@@ -59,21 +55,7 @@ func TestPostgresHandler(t *testing.T) {
 
 	mock.ExpectQuery("^select (.+) from drives d").WithArgs("1").WillReturnRows(rows)
 
-	// Create a temporary geofence file for testing
-geofenceFile, err := os.CreateTemp("", "geofence_test_*.yaml")
-assert.NoError(t, err, "Failed to create test geofence file")
-defer os.Remove(geofenceFile.Name())
-geofenceFile.WriteString("- name: \"Test\"\n  latitude: 1.0\n  longitude: 1.0\n  radius: 1.0")
-geofenceFile.Close()
-
-handler.handleNotification("1", geofenceFile.Name())
-	defer os.Remove(geofenceFile.Name())
-	geofenceFile.WriteString("- name: \"Test\"\n  latitude: 1.0\n  longitude: 1.0\n  radius: 1.0")
-	geofenceFile.Close()
-
-	handler.handleNotification("1", geofenceFile.Name())
-
-	assert.Len(t, locationHandler.geofences, 1, "Expected 1 geofence")
+	handler.handleNotification("1")
 
 	alertMutex.Lock()
 	defer alertMutex.Unlock()

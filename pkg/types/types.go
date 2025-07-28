@@ -2,14 +2,6 @@ package types
 
 import "time"
 
-// Geofence defines a geofenced area.
-type Geofence struct {
-	Name      string  `yaml:"name"`
-	Latitude  float64 `yaml:"latitude"`
-	Longitude float64 `yaml:"longitude"`
-	Radius    float64 `yaml:"radius"`
-}
-
 // Drive contains information about a single drive.
 type Drive struct {
 	ID                int       `db:"id"`

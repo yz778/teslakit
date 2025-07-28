@@ -21,11 +21,9 @@ import (
 
 var (
 	appConfig *types.Config
-	geofences []types.Geofence
 )
 
 func init() {
-	var err error
 
 	// Load configuration using new envconfig system with fallback
 	appConfig = config.LoadConfigWithFallback()
@@ -33,11 +31,6 @@ func init() {
 	// Generate unique client ID for MQTT
 	appConfig.MQTT.ClientID = uuid.New().String()
 
-	// Load geofences
-	geofences, err = config.LoadGeofences("geofence.yaml")
-	if err != nil {
-		log.Printf("Could not load geofence.yaml, proceeding without geofence data: %v", err)
-	}
 }
 
 // sendEmailAlert sends an email alert.
@@ -131,7 +124,6 @@ func main() {
 		handlers.NewRangeHandler(sharedDeps),
 		handlers.NewTemperatureHandler(sharedDeps),
 		handlers.NewTPMSHandler(sharedDeps),
-		handlers.NewLocationHandler(sharedDeps, geofences),
 	}
 
 	// Create and start Postgres handler

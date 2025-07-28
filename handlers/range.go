@@ -39,12 +39,17 @@ func (h *RangeHandler) Handle(topic string, payload string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
+	// reset last alert if range is above threshold
+	if currentRange >= thresholdKm && h.lastAlerted != nil {
+		h.lastAlerted = nil
+		return
+	}
+
 	if currentRange < thresholdKm &&
 		(h.lastAlerted == nil || *h.lastAlerted-currentRange >= increment) {
 
 		h.lastAlerted = &currentRange
 
-		// Get vehicle data for additional insights
 		vehicleData := h.deps.VehicleDataStore.GetVehicleData()
 
 		mainMessage := fmt.Sprintf("Model X Low Range 🪫 %.2f KM", currentRange)
