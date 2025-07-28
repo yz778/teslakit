@@ -11,6 +11,8 @@ graph TD
     A[Teslamate] -->|MQTT| B(MQTT Broker)
     B --> C{teslakit}
     C -->|Alerts| D[Slack]
+    C -->|Alerts| E[Email]
+    F[Postgres] -->|Notifications| C
 ```
 
 ## Components
@@ -19,18 +21,21 @@ graph TD
 
 This is the main entry point of the application. It performs the following steps:
 
-1. **Load configuration:** Loads the application configuration from a `.env` file.
+1. **Load configuration:** Loads the application configuration from a `.env` file and `geofence.yaml`.
 2. **Initialize Slack app:** Initializes the Slack app and starts a goroutine to handle Slack events.
 3. **Initialize MQTT client:** Initializes the MQTT client and connects to the broker.
-4. **Initialize handlers:** Initializes all the message handlers.
+4. **Initialize handlers:** Initializes all the message handlers, including `PostgresHandler` which listens for database notifications.
 5. **Subscribe to MQTT topics:** Subscribes to the appropriate MQTT topics and passes the incoming messages to the handlers.
 6. **Start MQTT client:** Starts the MQTT client and waits for messages.
+7. **Email Alerts:** Sends email alerts for critical events.
 
 ### Handlers (`handlers/`)
 
 The `handlers/` directory contains the message handlers, which are responsible for processing specific MQTT messages and taking appropriate actions.
 
 - **`handlers/handlers.go`**: Defines the `Handler` interface that all message handlers must implement.
+- **`handlers/location.go`**: Monitors the vehicle's location against predefined geofences and sends alerts upon entry or exit. It also dynamically updates geofences based on Postgres notifications.
+- **`handlers/postgres.go`**: Listens for notifications from the PostgreSQL database (e.g., new drive inserts) and triggers relevant actions, such as sending drive summary alerts and updating geofences in the `LocationHandler`.
 - **`handlers/range.go`**: Monitors the vehicle's estimated battery range and sends an alert if it drops below a configured threshold.
 - **`handlers/temperature.go`**: Monitors the vehicle's interior temperature and sends an alert if it exceeds a configured threshold.
 - **`handlers/tpms.go`**: Monitors the vehicle's tire pressure and sends an alert for low pressure or significant deviation.
@@ -40,7 +45,8 @@ The `handlers/` directory contains the message handlers, which are responsible f
 
 The `pkg/` directory contains shared packages used by the application.
 
-- **`pkg/types/types.go`**: Defines the `Config` struct, which holds all application settings.
+- **`pkg/config/config.go`**: Handles loading application configuration from environment variables and YAML files (e.g., `geofence.yaml`).
+- **`pkg/types/types.go`**: Defines the `Config` struct, which holds all application settings, and other shared data structures like `Geofence` and `Drive`.
 - **`pkg/types/vehicle_data.go`**: Defines the `VehicleData` struct and the `VehicleDataStore` for managing vehicle data.
 
 ### Slack (`slack/`)
@@ -60,3 +66,23 @@ The application is configured using a `.env` file. The following sections are av
 - `Email`: Settings for sending email alerts.
 - `Geoapify`: Settings for the Geoapify location service.
 - `Alerts`: Settings for various alert thresholds.
+
+## Database
+
+The following function and trigger needs to be added to the Teslamate Database
+
+```postgresql
+CREATE OR REPLACE FUNCTION notify_drives_insert()
+RETURNS TRIGGER AS $$
+BEGIN
+  PERFORM pg_notify('drives_insert', NEW.id::text);
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+
+CREATE TRIGGER drives_insert_notify
+AFTER INSERT ON drives
+FOR EACH ROW
+EXECUTE FUNCTION notify_drives_insert();
+```

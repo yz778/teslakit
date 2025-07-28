@@ -6,7 +6,6 @@ import (
 	"log"
 	"time"
 
-	"teslakit/pkg/config"
 	"teslakit/pkg/types"
 
 	"github.com/jmoiron/sqlx"
@@ -21,14 +20,18 @@ type PostgresHandler struct {
 }
 
 // NewPostgresHandler creates a new PostgresHandler.
-func NewPostgresHandler(deps *SharedDependencies, allHandlers *[]Handler) (*PostgresHandler, error) {
-	conninfo := fmt.Sprintf("host=%s port=%d user=%s password=%s dbname=%s sslmode=disable",
-		deps.Config.Postgres.Host,
-		deps.Config.Postgres.Port,
-		deps.Config.Postgres.User,
-		deps.Config.Postgres.Password,
-		deps.Config.Postgres.DBName,
+func getConnInfo(cfg *types.Config) string {
+	return fmt.Sprintf("host=%s port=%d user=%s password=%s dbname=%s sslmode=disable",
+		cfg.Postgres.Host,
+		cfg.Postgres.Port,
+		cfg.Postgres.User,
+		cfg.Postgres.Password,
+		cfg.Postgres.DBName,
 	)
+}
+
+func NewPostgresHandler(deps *SharedDependencies, allHandlers *[]Handler) (*PostgresHandler, error) {
+	conninfo := getConnInfo(deps.Config)
 
 	db, err := sqlx.Connect("postgres", conninfo)
 	if err != nil {
@@ -49,13 +52,7 @@ func (h *PostgresHandler) Handle(topic string, payload string) {
 
 // ListenForNotifications listens for notifications from the database.
 func (h *PostgresHandler) ListenForNotifications() {
-	conninfo := fmt.Sprintf("host=%s port=%d user=%s password=%s dbname=%s sslmode=disable",
-		h.deps.Config.Postgres.Host,
-		h.deps.Config.Postgres.Port,
-		h.deps.Config.Postgres.User,
-		h.deps.Config.Postgres.Password,
-		h.deps.Config.Postgres.DBName,
-	)
+	conninfo := getConnInfo(h.deps.Config)
 
 	listener := pq.NewListener(conninfo, 10*time.Second, time.Minute, nil)
 	err := listener.Listen("drives_insert")
@@ -68,7 +65,7 @@ func (h *PostgresHandler) ListenForNotifications() {
 	for {
 		select {
 		case n := <-listener.Notify:
-			h.handleNotification(n.Extra, "geofence.yaml")
+			h.handleNotification(n.Extra)
 		case <-time.After(90 * time.Second):
 			go func() {
 				err := listener.Ping()
@@ -80,18 +77,8 @@ func (h *PostgresHandler) ListenForNotifications() {
 	}
 }
 
-func (h *PostgresHandler) handleNotification(driveID string, geofenceFile string) {
+func (h *PostgresHandler) handleNotification(driveID string) {
 	log.Printf("New drive inserted: %s", driveID)
-	geofences, err := config.LoadGeofences(geofenceFile)
-	if err != nil {
-		log.Printf("Could not reload %s, proceeding with potentially stale geofence data: %v", geofenceFile, err)
-	} else {
-		for _, handler := range *h.allHandlers {
-			if lh, ok := handler.(*LocationHandler); ok {
-				lh.UpdateGeofences(geofences)
-			}
-		}
-	}
 	h.sendDriveAlert(driveID)
 }
 

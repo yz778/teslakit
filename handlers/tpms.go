@@ -27,11 +27,12 @@ type TPMSHandler struct {
 	data       *TPMSData           // Structured data storage
 	tpmsTopics map[string]struct{} // O(1) topic lookup
 	mu         sync.Mutex          // Mutex for this handler's state
+
+	lastAlerted bool // tracks if alert is currently active
 }
 
 // NewTPMSHandler creates a new TPMSHandler.
 func NewTPMSHandler(deps *SharedDependencies) *TPMSHandler {
-	// Create topic lookup map for O(1) performance
 	tpmsTopics := map[string]struct{}{
 		deps.Config.MQTT.Topic + "/tpms_soft_warning_fl": {},
 		deps.Config.MQTT.Topic + "/tpms_soft_warning_rl": {},
@@ -175,21 +176,28 @@ func (h *TPMSHandler) Handle(topic string, payload string) {
 	}
 
 	if len(alertReasons) > 0 {
-		// Get vehicle data for additional insights
-		vehicleData := h.deps.VehicleDataStore.GetVehicleData()
+		if !h.lastAlerted {
+			// Alert newly triggered
+			vehicleData := h.deps.VehicleDataStore.GetVehicleData()
 
-		title := "Model X TPMS Alert ⚠️"
-		var contextLines []string
+			title := "Model X TPMS Alert ⚠️"
+			var contextLines []string
 
-		if vehicleData != nil {
-			contextLines = append(contextLines, vehicleData.GetOpeningsStatus())
-			contextLines = append(contextLines, vehicleData.GetSecurityStatus())
+			if vehicleData != nil {
+				contextLines = append(contextLines, vehicleData.GetOpeningsStatus())
+				contextLines = append(contextLines, vehicleData.GetSecurityStatus())
+			}
+
+			message := formatListAlert(title, alertReasons, contextLines...)
+			h.deps.AlertFunc(message)
+
+			h.lastAlerted = true
 		}
 
-		message := formatListAlert(title, alertReasons, contextLines...)
-		h.deps.AlertFunc(message)
-
-		// Reset TPMS data after alert
-		h.data = &TPMSData{}
+	} else {
+		if h.lastAlerted {
+			h.lastAlerted = false
+			h.data = &TPMSData{} // Reset TPMS data
+		}
 	}
 }

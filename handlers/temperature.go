@@ -39,6 +39,12 @@ func (h *TemperatureHandler) Handle(topic string, payload string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
+	// reset last alert if temperature is below threshold
+	if currentTemp <= thresholdC && h.lastAlerted != nil {
+		h.lastAlerted = nil
+		return
+	}
+
 	if currentTemp > thresholdC &&
 		(h.lastAlerted == nil || currentTemp-*h.lastAlerted >= increment) {
 
