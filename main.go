@@ -7,6 +7,7 @@ import (
 	"net/smtp"
 	"os"
 	"os/signal"
+	"runtime/debug"
 	"syscall"
 	"time"
 
@@ -24,6 +25,8 @@ var (
 )
 
 func init() {
+	// Set log flags to include date, time, and file name
+	log.SetFlags(log.Ldate | log.Ltime | log.Lshortfile)
 
 	// Load configuration using new envconfig system with fallback
 	appConfig = config.LoadConfigWithFallback()
@@ -75,9 +78,16 @@ func sendEmailAlert(subject, message string) {
 }
 
 func main() {
+	defer func() {
+		if r := recover(); r != nil {
+			log.Printf("Caught panic: %v\n%s", r, debug.Stack())
+		}
+	}()
+
 	// Create context for graceful shutdown
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
+
 
 	// Create shared vehicle data store
 	vehicleDataStore := types.NewVehicleDataStore()
