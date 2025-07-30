@@ -75,7 +75,7 @@ func TestTPMSHandler(t *testing.T) {
 	t.Run("should not alert for normal pressures", func(t *testing.T) {
 		alertCalled = false
 		handler := NewTPMSHandler(deps)
-		
+
 		// Set up all normal pressure data
 		for topic, payload := range allTpmsTopics {
 			handler.Handle(topic, payload)
@@ -106,7 +106,7 @@ func TestTPMSHandler(t *testing.T) {
 	t.Run("should not alert for normal pressures and no soft warnings", func(t *testing.T) {
 		alertCalled = false
 		handler := NewTPMSHandler(deps)
-		
+
 		// Set up all normal data
 		for topic, payload := range allTpmsTopics {
 			handler.Handle(topic, payload)

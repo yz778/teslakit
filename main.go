@@ -88,7 +88,6 @@ func main() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-
 	// Create shared vehicle data store
 	vehicleDataStore := types.NewVehicleDataStore()
 
