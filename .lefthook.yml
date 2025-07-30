@@ -7,5 +7,4 @@ pre-commit:
           echo "❌ Cannot commit directly to the main"
           exit 1
         fi
-        go fmt
-
+        make fmt
