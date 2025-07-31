@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"strings"
 	"teslakit/pkg/types"
+	"time"
 
 	"github.com/slack-go/slack"
 	"github.com/slack-go/slack/socketmode"
@@ -17,6 +19,7 @@ type SlackApp struct {
 	socketClient     *socketmode.Client
 	config           *types.Config
 	vehicleDataStore *types.VehicleDataStore
+	connected        chan bool
 }
 
 // NewSlackApp creates a new Slack application instance
@@ -47,6 +50,7 @@ func NewSlackApp(config *types.Config, vehicleDataStore *types.VehicleDataStore)
 		socketClient:     socketClient,
 		config:           config,
 		vehicleDataStore: vehicleDataStore,
+		connected:        make(chan bool, 1),
 	}
 }
 
@@ -57,17 +61,30 @@ func (app *SlackApp) Start(ctx context.Context) error {
 		return nil
 	}
 
-	go app.handleEvents(ctx)
-
 	log.Println("Starting Slack app in socket mode...")
-	return app.socketClient.RunContext(ctx)
+	
+	// Start event handling in a separate goroutine
+	go app.handleEvents(ctx)
+	
+	// RunContext will block and handle the connection lifecycle
+	// It automatically handles reconnections, so we don't need to manage that manually
+	err := app.socketClient.RunContext(ctx)
+	if err != nil && ctx.Err() == nil {
+		// Only log error if it's not due to context cancellation
+		log.Printf("Slack socket client error: %v", err)
+	}
+	
+	return err
 }
 
 // handleEvents handles incoming Slack events
 func (app *SlackApp) handleEvents(ctx context.Context) {
+	var connected bool
+	
 	for {
 		select {
 		case <-ctx.Done():
+			log.Println("Slack event handler shutting down...")
 			return
 		case evt := <-app.socketClient.Events:
 			switch evt.Type {
@@ -84,25 +101,63 @@ func (app *SlackApp) handleEvents(ctx context.Context) {
 				app.socketClient.Ack(*evt.Request)
 
 			case socketmode.EventTypeConnecting:
-				log.Println("Connecting to Slack with Socket Mode...")
+				if connected {
+					log.Println("Slack connection lost, reconnecting...")
+				} else {
+					log.Println("Connecting to Slack with Socket Mode...")
+				}
 
 			case socketmode.EventTypeConnectionError:
-				log.Println("Connection failed. Retrying later...")
+				log.Printf("Slack connection error, will retry automatically...")
+				connected = false
 
 			case socketmode.EventTypeConnected:
-				log.Println("Connected to Slack with Socket Mode.")
+				if !connected {
+					log.Println("Connected to Slack with Socket Mode.")
+					connected = true
+					// Signal that we're connected
+					select {
+					case app.connected <- true:
+					default:
+						// Channel already has a value, don't block
+					}
+				}
 
 			case socketmode.EventTypeIncomingError:
-				log.Printf("Incoming error: %v", evt.Data)
+				// Only log significant errors, not routine connection issues
+				if err, ok := evt.Data.(error); ok {
+					errStr := err.Error()
+					if !isRoutineConnectionError(errStr) {
+						log.Printf("Slack incoming error: %v", err)
+					}
+				}
 
 			case socketmode.EventTypeHello:
-				log.Println("Received hello from Slack WebSocket.")
+				log.Println("Slack WebSocket connection established.")
 
 			default:
-				log.Printf("Unexpected event type received: %s\n", evt.Type)
+				// Reduce noise from unexpected but harmless events
+				log.Printf("Slack event: %s", evt.Type)
 			}
 		}
 	}
+}
+
+// isRoutineConnectionError checks if an error is a routine connection issue
+func isRoutineConnectionError(errStr string) bool {
+	routineErrors := []string{
+		"use of closed network connection",
+		"connection reset by peer",
+		"broken pipe",
+		"EOF",
+	}
+	
+	for _, routine := range routineErrors {
+		if strings.Contains(errStr, routine) {
+			return true
+		}
+	}
+	return false
 }
 
 // handleSlashCommand handles slash commands
@@ -163,6 +218,20 @@ func (app *SlackApp) sendTeslaResponse(channel, args, threadTs string) {
 
 	// Send the actual response
 	app.sendResponse(channel, response, nil, threadTs)
+}
+
+// WaitForConnection waits for the Slack app to be connected with a timeout
+func (app *SlackApp) WaitForConnection(timeout time.Duration) bool {
+	if app == nil {
+		return false
+	}
+	
+	select {
+	case <-app.connected:
+		return true
+	case <-time.After(timeout):
+		return false
+	}
 }
 
 // SendAlert sends an alert message to a configured Slack channel
