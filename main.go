@@ -94,14 +94,23 @@ func main() {
 	// Initialize Slack app
 	slackApp := slack.NewSlackApp(appConfig, vehicleDataStore)
 
-	// Start Slack app in a goroutine if configured
+	// Start Slack app and wait for it to be ready if configured
 	if slackApp != nil {
+		log.Println("Starting Slack app...")
 		go func() {
+			// Start the Slack app - this will block until context is cancelled
 			if err := slackApp.Start(ctx); err != nil {
 				log.Printf("Slack app error: %v", err)
 			}
 		}()
-		log.Println("Slack app started")
+		
+		// Wait for Slack to connect before proceeding
+		log.Println("Waiting for Slack connection...")
+		if slackApp.WaitForConnection(10 * time.Second) {
+			log.Println("Slack app connected successfully")
+		} else {
+			log.Println("Slack app connection timeout, continuing with MQTT setup")
+		}
 	}
 
 	log.Printf("Connecting to %s as %s", appConfig.MQTT.BrokerURL, appConfig.MQTT.ClientID)
@@ -120,6 +129,8 @@ func main() {
 		log.Printf("Failed to connect: %v. Retrying in 5 seconds...", token.Error())
 		time.Sleep(5 * time.Second)
 	}
+	
+	log.Println("MQTT client connected, setting up handlers before subscribing...")
 
 	sharedDeps := &handlers.SharedDependencies{
 		Config:           appConfig,
@@ -151,6 +162,7 @@ func main() {
 		}
 	}
 
+	log.Printf("All services initialized. Subscribing to MQTT topic: %s", appConfig.MQTT.Topic)
 	if token := client.Subscribe(appConfig.MQTT.Topic+"/#", 0, func(client mqtt.Client, msg mqtt.Message) {
 		log.Printf("MQTT message received: Topic=%s, Payload=%s", msg.Topic(), string(msg.Payload()))
 		handleMqttMessage(msg.Topic(), string(msg.Payload()))
@@ -158,7 +170,7 @@ func main() {
 		log.Fatalf("Failed to subscribe to topic %s: %v", appConfig.MQTT.Topic, token.Error())
 	}
 
-	log.Printf("Subscribed to topic: %s", appConfig.MQTT.Topic)
+	log.Printf("Successfully subscribed to topic: %s - Ready to process messages", appConfig.MQTT.Topic)
 
 	// Setup signal channel to listen for termination signals
 	sigs := make(chan os.Signal, 1)
