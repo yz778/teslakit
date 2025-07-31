@@ -122,10 +122,6 @@ func (h *PostgresHandler) listenWithReconnect() {
 				connectionHealthy = false
 				return // Exit this connection attempt, will reconnect
 			}
-
-			if connectionHealthy {
-				log.Printf("PostgreSQL listener health check: OK")
-			}
 		}
 	}
 }
