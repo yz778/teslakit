@@ -92,6 +92,10 @@ func (h *PostgresHandler) listenWithReconnect() {
 	// Track connection health
 	connectionHealthy := true
 
+	// Use a ticker for periodic health checks
+	ticker := time.NewTicker(30 * time.Second)
+	defer ticker.Stop() // Ensure the ticker is stopped when the function exits
+
 	for {
 		select {
 		case n := <-listener.Notify:
@@ -110,7 +114,7 @@ func (h *PostgresHandler) listenWithReconnect() {
 
 			h.handleNotification(n.Extra)
 
-		case <-time.After(30 * time.Second):
+		case <-ticker.C: // Use the ticker's channel for periodic events
 			// Regular health check
 			err := listener.Ping()
 			if err != nil {
