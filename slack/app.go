@@ -62,25 +62,25 @@ func (app *SlackApp) Start(ctx context.Context) error {
 	}
 
 	log.Println("Starting Slack app in socket mode...")
-	
+
 	// Start event handling in a separate goroutine
 	go app.handleEvents(ctx)
-	
+
 	// RunContext will block and handle the connection lifecycle
 	// It automatically handles reconnections, so we don't need to manage that manually
 	err := app.socketClient.RunContext(ctx)
 	if err != nil && ctx.Err() == nil {
-		// Only log and return an error if it's not due to context cancellation.
+		// Only log error if it's not due to context cancellation
 		log.Printf("Slack socket client error: %v", err)
-		return err
 	}
-	return nil
+
+	return err
 }
 
 // handleEvents handles incoming Slack events
 func (app *SlackApp) handleEvents(ctx context.Context) {
 	var connected bool
-	
+
 	for {
 		select {
 		case <-ctx.Done():
@@ -151,7 +151,7 @@ func isRoutineConnectionError(errStr string) bool {
 		"broken pipe",
 		"EOF",
 	}
-	
+
 	for _, routine := range routineErrors {
 		if strings.Contains(errStr, routine) {
 			return true
@@ -225,7 +225,7 @@ func (app *SlackApp) WaitForConnection(timeout time.Duration) bool {
 	if app == nil {
 		return false
 	}
-	
+
 	select {
 	case <-app.connected:
 		return true
