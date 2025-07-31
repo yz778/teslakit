@@ -1,10 +1,7 @@
 pre-commit:
   commands:
     block-main:
-      run: |
-        branch=$(git rev-parse --abbrev-ref HEAD)
-        if [ "$branch" = "main" ]; then
-          echo "❌ Cannot commit directly to the main"
-          exit 1
-        fi
-        make fmt
+      glob: "*.go"
+      run: git rev-parse --abbrev-ref HEAD | grep -q "^main$" && echo "❌ Cannot commit directly to main" && exit 1 || exit 0
+    gofmt:
+      run: git diff --name-only --cached --diff-filter=ACM | grep \.go$ | xargs -I {} go fmt {} && git add {staged_files}
