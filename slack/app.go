@@ -70,11 +70,11 @@ func (app *SlackApp) Start(ctx context.Context) error {
 	// It automatically handles reconnections, so we don't need to manage that manually
 	err := app.socketClient.RunContext(ctx)
 	if err != nil && ctx.Err() == nil {
-		// Only log error if it's not due to context cancellation
+		// Only log and return an error if it's not due to context cancellation.
 		log.Printf("Slack socket client error: %v", err)
+		return err
 	}
-	
-	return err
+	return nil
 }
 
 // handleEvents handles incoming Slack events
