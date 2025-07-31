@@ -50,11 +50,37 @@ func (h *PostgresHandler) Handle(topic string, payload string) {
 	// This handler doesn't process MQTT messages directly.
 }
 
-// ListenForNotifications listens for notifications from the database.
+// ListenForNotifications listens for notifications from the database with automatic reconnection.
 func (h *PostgresHandler) ListenForNotifications() {
+	for {
+		h.listenWithReconnect()
+		log.Printf("PostgreSQL listener disconnected, reconnecting in 30 seconds...")
+		time.Sleep(30 * time.Second)
+	}
+}
+
+// listenWithReconnect handles a single connection lifecycle
+func (h *PostgresHandler) listenWithReconnect() {
 	conninfo := getConnInfo(h.deps.Config)
 
-	listener := pq.NewListener(conninfo, 10*time.Second, time.Minute, nil)
+	// Event handler for connection events
+	eventCallback := func(ev pq.ListenerEventType, err error) {
+		switch ev {
+		case pq.ListenerEventConnected:
+			log.Printf("PostgreSQL listener connected")
+		case pq.ListenerEventDisconnected:
+			log.Printf("PostgreSQL listener disconnected: %v", err)
+		case pq.ListenerEventReconnected:
+			log.Printf("PostgreSQL listener reconnected")
+		case pq.ListenerEventConnectionAttemptFailed:
+			log.Printf("PostgreSQL listener connection attempt failed: %v", err)
+		}
+	}
+
+	// Use 30-second intervals for reconnection attempts
+	listener := pq.NewListener(conninfo, 30*time.Second, 30*time.Second, eventCallback)
+	defer listener.Close()
+
 	err := listener.Listen("drives_insert")
 	if err != nil {
 		log.Printf("Error listening for notifications: %v", err)
@@ -62,17 +88,40 @@ func (h *PostgresHandler) ListenForNotifications() {
 	}
 
 	log.Println("Listening for drive inserts...")
+
+	// Track connection health
+	connectionHealthy := true
+
 	for {
 		select {
 		case n := <-listener.Notify:
+			// Check if notification is nil (happens when connection is lost)
+			if n == nil {
+				log.Printf("Received nil notification, connection lost")
+				connectionHealthy = false
+				return // Exit this connection attempt, will reconnect
+			}
+
+			// Connection is working if we receive notifications
+			if !connectionHealthy {
+				log.Printf("Connection restored, receiving notifications again")
+				connectionHealthy = true
+			}
+
 			h.handleNotification(n.Extra)
-		case <-time.After(90 * time.Second):
-			go func() {
-				err := listener.Ping()
-				if err != nil {
-					log.Printf("Error pinging listener: %v", err)
-				}
-			}()
+
+		case <-time.After(30 * time.Second):
+			// Regular health check
+			err := listener.Ping()
+			if err != nil {
+				log.Printf("PostgreSQL listener ping failed: %v", err)
+				connectionHealthy = false
+				return // Exit this connection attempt, will reconnect
+			}
+
+			if connectionHealthy {
+				log.Printf("PostgreSQL listener health check: OK")
+			}
 		}
 	}
 }

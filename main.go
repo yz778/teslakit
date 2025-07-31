@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/signal"
 	"runtime/debug"
+	"strings"
 	"syscall"
 	"time"
 
@@ -164,8 +165,15 @@ func main() {
 
 	log.Printf("All services initialized. Subscribing to MQTT topic: %s", appConfig.MQTT.Topic)
 	if token := client.Subscribe(appConfig.MQTT.Topic+"/#", 0, func(client mqtt.Client, msg mqtt.Message) {
-		log.Printf("MQTT message received: Topic=%s, Payload=%s", msg.Topic(), string(msg.Payload()))
-		handleMqttMessage(msg.Topic(), string(msg.Payload()))
+		topic := msg.Topic()
+		payload := string(msg.Payload())
+
+		// Suppress healthy message logs to reduce spam (only when payload is "true")
+		if !(strings.HasSuffix(topic, "/healthy") && payload == "true") {
+			log.Printf("MQTT message received: Topic=%s, Payload=%s", topic, payload)
+		}
+
+		handleMqttMessage(topic, payload)
 	}); token.Wait() && token.Error() != nil {
 		log.Fatalf("Failed to subscribe to topic %s: %v", appConfig.MQTT.Topic, token.Error())
 	}
