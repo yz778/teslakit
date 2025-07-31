@@ -103,7 +103,7 @@ func main() {
 				log.Printf("Slack app error: %v", err)
 			}
 		}()
-		
+
 		// Wait for Slack to connect before proceeding
 		log.Println("Waiting for Slack connection...")
 		if slackApp.WaitForConnection(10 * time.Second) {
@@ -129,7 +129,7 @@ func main() {
 		log.Printf("Failed to connect: %v. Retrying in 5 seconds...", token.Error())
 		time.Sleep(5 * time.Second)
 	}
-	
+
 	log.Println("MQTT client connected, setting up handlers before subscribing...")
 
 	sharedDeps := &handlers.SharedDependencies{
