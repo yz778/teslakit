@@ -19,7 +19,7 @@ type PostgresHandler struct {
 	allHandlers *[]Handler
 }
 
-// NewPostgresHandler creates a new PostgresHandler.
+// getConnInfo creates the connection string for PostgreSQL.
 func getConnInfo(cfg *types.Config) string {
 	return fmt.Sprintf("host=%s port=%d user=%s password=%s dbname=%s sslmode=disable",
 		cfg.Postgres.Host,
@@ -30,6 +30,7 @@ func getConnInfo(cfg *types.Config) string {
 	)
 }
 
+// NewPostgresHandler creates a new PostgresHandler and sets up database triggers.
 func NewPostgresHandler(deps *SharedDependencies, allHandlers *[]Handler) (*PostgresHandler, error) {
 	conninfo := getConnInfo(deps.Config)
 
@@ -38,11 +39,76 @@ func NewPostgresHandler(deps *SharedDependencies, allHandlers *[]Handler) (*Post
 		return nil, err
 	}
 
-	return &PostgresHandler{
+	h := &PostgresHandler{
 		deps:        deps,
 		db:          db,
 		allHandlers: allHandlers,
-	}, nil
+	}
+
+	if err := h.createTriggers(); err != nil {
+		return nil, fmt.Errorf("failed to create database triggers: %w", err)
+	}
+
+	return h, nil
+}
+
+// createTriggers creates the necessary database functions and triggers if they don't exist.
+func (h *PostgresHandler) createTriggers() error {
+	// Function to notify on drive start (INSERT)
+	_, err := h.db.Exec(`
+		CREATE OR REPLACE FUNCTION notify_drive_started()
+		RETURNS TRIGGER AS $$
+		BEGIN
+		  PERFORM pg_notify('drive_started', NEW.id::text);
+		  RETURN NEW;
+		END;
+		$$ LANGUAGE plpgsql;
+	`)
+	if err != nil {
+		return fmt.Errorf("error creating notify_drive_started function: %w", err)
+	}
+
+	// Trigger for drive start
+	_, err = h.db.Exec(`
+		DROP TRIGGER IF EXISTS drives_after_insert_for_start ON drives;
+		CREATE TRIGGER drives_after_insert_for_start
+		AFTER INSERT ON drives
+		FOR EACH ROW
+		EXECUTE FUNCTION notify_drive_started();
+	`)
+	if err != nil {
+		return fmt.Errorf("error creating drive_started trigger: %w", err)
+	}
+
+	// Function to notify on drive end (UPDATE)
+	_, err = h.db.Exec(`
+		CREATE OR REPLACE FUNCTION notify_drive_ended()
+		RETURNS TRIGGER AS $$
+		BEGIN
+		  PERFORM pg_notify('drive_ended', NEW.id::text);
+		  RETURN NEW;
+		END;
+		$$ LANGUAGE plpgsql;
+	`)
+	if err != nil {
+		return fmt.Errorf("error creating notify_drive_ended function: %w", err)
+	}
+
+	// Trigger for drive end
+	_, err = h.db.Exec(`
+		DROP TRIGGER IF EXISTS drives_after_update_for_end ON drives;
+		CREATE TRIGGER drives_after_update_for_end
+		AFTER UPDATE ON drives
+		FOR EACH ROW
+		WHEN (OLD.end_date IS NULL AND NEW.end_date IS NOT NULL)
+		EXECUTE FUNCTION notify_drive_ended();
+	`)
+	if err != nil {
+		return fmt.Errorf("error creating drive_ended trigger: %w", err)
+	}
+
+	log.Println("Database triggers for drive events created successfully.")
+	return nil
 }
 
 // Handle is a placeholder to satisfy the Handler interface.
@@ -59,11 +125,10 @@ func (h *PostgresHandler) ListenForNotifications() {
 	}
 }
 
-// listenWithReconnect handles a single connection lifecycle
+// listenWithReconnect handles a single connection lifecycle.
 func (h *PostgresHandler) listenWithReconnect() {
 	conninfo := getConnInfo(h.deps.Config)
 
-	// Event handler for connection events
 	eventCallback := func(ev pq.ListenerEventType, err error) {
 		switch ev {
 		case pq.ListenerEventConnected:
@@ -77,61 +142,93 @@ func (h *PostgresHandler) listenWithReconnect() {
 		}
 	}
 
-	// Use 30-second intervals for reconnection attempts
 	listener := pq.NewListener(conninfo, 30*time.Second, 30*time.Second, eventCallback)
 	defer listener.Close()
 
-	err := listener.Listen("drives_insert")
-	if err != nil {
-		log.Printf("Error listening for notifications: %v", err)
+	if err := listener.Listen("drive_started"); err != nil {
+		log.Printf("Error listening for drive_started notifications: %v", err)
 		return
 	}
+	log.Println("Listening for drive started events...")
 
-	log.Println("Listening for drive inserts...")
+	if err := listener.Listen("drive_ended"); err != nil {
+		log.Printf("Error listening for drive_ended notifications: %v", err)
+		return
+	}
+	log.Println("Listening for drive ended events...")
 
-	// Track connection health
-	connectionHealthy := true
-
-	// Use a ticker for periodic health checks
 	ticker := time.NewTicker(30 * time.Second)
-	defer ticker.Stop() // Ensure the ticker is stopped when the function exits
+	defer ticker.Stop()
 
 	for {
 		select {
 		case n := <-listener.Notify:
-			// Check if notification is nil (happens when connection is lost)
 			if n == nil {
 				log.Printf("Received nil notification, connection lost")
-				connectionHealthy = false
-				return // Exit this connection attempt, will reconnect
+				return
 			}
 
-			// Connection is working if we receive notifications
-			if !connectionHealthy {
-				log.Printf("Connection restored, receiving notifications again")
-				connectionHealthy = true
+			switch n.Channel {
+			case "drive_started":
+				h.handleDriveStarted(n.Extra)
+			case "drive_ended":
+				h.handleDriveEnded(n.Extra)
 			}
 
-			h.handleNotification(n.Extra)
-
-		case <-ticker.C: // Use the ticker's channel for periodic events
-			// Regular health check
-			err := listener.Ping()
-			if err != nil {
+		case <-ticker.C:
+			if err := listener.Ping(); err != nil {
 				log.Printf("PostgreSQL listener ping failed: %v", err)
-				connectionHealthy = false
-				return // Exit this connection attempt, will reconnect
+				return
 			}
 		}
 	}
 }
 
-func (h *PostgresHandler) handleNotification(driveID string) {
-	log.Printf("New drive: %s", driveID)
-	h.sendDriveAlert(driveID)
+// handleDriveStarted processes notifications for new drives.
+func (h *PostgresHandler) handleDriveStarted(driveID string) {
+	log.Printf("Drive Started: %s", driveID)
+	h.sendDriveStartedAlert(driveID)
 }
 
-func (h *PostgresHandler) sendDriveAlert(driveID string) {
+// handleDriveEnded processes notifications for completed drives.
+func (h *PostgresHandler) handleDriveEnded(driveID string) {
+	log.Printf("Drive Ended: %s", driveID)
+	h.sendDriveEndedAlert(driveID)
+}
+
+// sendDriveStartedAlert sends an alert for a started drive.
+func (h *PostgresHandler) sendDriveStartedAlert(driveID string) {
+	var carInfo struct {
+		CarID   int    `db:"car_id"`
+		CarName string `db:"name"`
+	}
+	query := `SELECT d.car_id, c.name FROM drives d JOIN cars c ON c.id = d.car_id WHERE d.id = $1`
+	err := h.db.Get(&carInfo, query, driveID)
+	if err != nil {
+		log.Printf("Error getting car info for drive %s: %v", driveID, err)
+		return
+	}
+
+	vehicleData := h.deps.VehicleDataStore.GetVehicleData()
+	if vehicleData == nil {
+		log.Printf("Error getting latest vehicle data for car %d", carInfo.CarID)
+		h.deps.AlertFunc(fmt.Sprintf("🚗 Drive Started for %s!", carInfo.CarName))
+		return
+	}
+
+	locationName, err := h.deps.ReverseGeocode(vehicleData.Latitude, vehicleData.Longitude)
+	if err != nil {
+		log.Printf("Error reverse geocoding location for car %d: %v", carInfo.CarID, err)
+		h.deps.AlertFunc(fmt.Sprintf("🚗 Drive Started for %s!", carInfo.CarName))
+		return
+	}
+
+	message := fmt.Sprintf("🚗 Drive Started for %s near %s", carInfo.CarName, locationName)
+	h.deps.AlertFunc(message)
+}
+
+// sendDriveEndedAlert sends an alert for a completed drive.
+func (h *PostgresHandler) sendDriveEndedAlert(driveID string) {
 	drive, err := h.getDrive(driveID)
 	if err != nil {
 		log.Printf("Error getting drive details: %v", err)
@@ -139,18 +236,17 @@ func (h *PostgresHandler) sendDriveAlert(driveID string) {
 	}
 
 	message := fmt.Sprintf(
-		"🚗 New Drive detected for %s!\n"+
+		"🏁 Arrived at %s for %s!\n"+
 			"From: %s\n"+
-			"To: %s\n"+
 			"Distance: %.2f km\n"+
 			"Duration: %d min\n"+
 			"Max Speed: %d km/h\n"+
 			"Avg Outside Temp: %.1f°C\n"+
 			"Avg Inside Temp: %.1f°C\n"+
 			"Range used: %.2f km",
+		drive.Destination,
 		drive.CarName,
 		drive.Start,
-		drive.Destination,
 		drive.Distance,
 		drive.DurationMin,
 		drive.SpeedMax,
@@ -162,9 +258,10 @@ func (h *PostgresHandler) sendDriveAlert(driveID string) {
 	h.deps.AlertFunc(message)
 }
 
+// getDrive fetches detailed information about a drive from the database.
 func (h *PostgresHandler) getDrive(driveID string) (*types.Drive, error) {
 	query := `
-		select
+		SELECT
 			d.id,
 			c.name as car_name,
 			d.start_date,
@@ -183,11 +280,11 @@ func (h *PostgresHandler) getDrive(driveID string) (*types.Drive, error) {
 			a2.longitude as end_longitude,
 			d.start_rated_range_km,
 			d.end_rated_range_km
-		from drives d
-		inner join cars c on d.car_id = c.id
-		inner join addresses a1 on d.start_address_id = a1.id
-		inner join addresses a2 on d.end_address_id = a2.id
-		where d.id = $1
+		FROM drives d
+		INNER JOIN cars c ON d.car_id = c.id
+		INNER JOIN addresses a1 ON d.start_address_id = a1.id
+		INNER JOIN addresses a2 ON d.end_address_id = a2.id
+		WHERE d.id = $1
 	`
 	var drive types.Drive
 	err := h.db.Get(&drive, query, driveID)

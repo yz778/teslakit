@@ -14,4 +14,5 @@ type SharedDependencies struct {
 	Config           *types.Config
 	AlertFunc        func(string)
 	VehicleDataStore *types.VehicleDataStore
+	ReverseGeocode   func(lat, lon float64) (string, error)
 }
