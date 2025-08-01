@@ -1,10 +1,8 @@
 package slack
 
 import (
-	"encoding/json"
 	"fmt"
 	"log"
-	"net/http"
 	"strconv"
 	"strings"
 	"teslakit/pkg/types"
@@ -16,14 +14,16 @@ type TeslaDataHandler struct {
 	config           *types.Config
 	app              *SlackApp
 	vehicleDataStore *types.VehicleDataStore
+	reverseGeocode   func(lat, lon float64) (string, error)
 }
 
 // NewTeslaDataHandler creates a new Tesla data handler
-func NewTeslaDataHandler(config *types.Config, app *SlackApp) *TeslaDataHandler {
+func NewTeslaDataHandler(config *types.Config, app *SlackApp, reverseGeocode func(lat, lon float64) (string, error)) *TeslaDataHandler {
 	return &TeslaDataHandler{
 		config:           config,
 		app:              app,
 		vehicleDataStore: app.vehicleDataStore,
+		reverseGeocode:   reverseGeocode,
 	}
 }
 
@@ -97,7 +97,11 @@ func (h *TeslaDataHandler) FormatVehicleStatus(data *VehicleData) string {
 	// Get location information
 	var locationInfo string
 	if data.Latitude != 0 && data.Longitude != 0 {
-		location := h.getReverseGeo(data.Latitude, data.Longitude)
+		location, err := h.reverseGeocode(data.Latitude, data.Longitude)
+		if err != nil {
+			log.Printf("Error reverse geocoding in Slack handler: %v", err)
+			location = fmt.Sprintf("%.6f, %.6f", data.Latitude, data.Longitude)
+		}
 		mapsLink := fmt.Sprintf("https://maps.google.com/?q=%.6f,%.6f", data.Latitude, data.Longitude)
 		locationInfo = fmt.Sprintf("\n📍 *Location:* %s\n🗺️ *Maps:* <%s|View on Google Maps>", location, mapsLink)
 	}
@@ -247,41 +251,6 @@ func (h *TeslaDataHandler) formatTimestamp(timestamp string) string {
 	}
 
 	return timestamp
-}
-
-// getReverseGeo performs reverse geocoding using Geoapify API
-func (h *TeslaDataHandler) getReverseGeo(lat, lon float64) string {
-	if h.config.Geoapify.APIKey == "" {
-		return fmt.Sprintf("%.6f, %.6f", lat, lon)
-	}
-
-	url := fmt.Sprintf("https://api.geoapify.com/v1/geocode/reverse?lat=%f&lon=%f&apiKey=%s",
-		lat, lon, h.config.Geoapify.APIKey)
-
-	client := &http.Client{Timeout: 5 * time.Second}
-	resp, err := client.Get(url)
-	if err != nil {
-		log.Printf("Error fetching reverse geocoding: %v", err)
-		return fmt.Sprintf("%.6f, %.6f", lat, lon)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		log.Printf("Reverse geocoding API returned status: %d", resp.StatusCode)
-		return fmt.Sprintf("%.6f, %.6f", lat, lon)
-	}
-
-	var result GeoapifyResponse
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		log.Printf("Error decoding reverse geocoding response: %v", err)
-		return fmt.Sprintf("%.6f, %.6f", lat, lon)
-	}
-
-	if len(result.Features) > 0 && result.Features[0].Properties.Formatted != "" {
-		return result.Features[0].Properties.Formatted
-	}
-
-	return fmt.Sprintf("%.6f, %.6f", lat, lon)
 }
 
 // GetLatestVehicleData returns the latest cached vehicle data

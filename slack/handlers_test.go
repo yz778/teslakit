@@ -13,10 +13,17 @@ func TestNewTeslaDataHandler(t *testing.T) {
 	app := &SlackApp{
 		vehicleDataStore: vehicleDataStore,
 	}
-	handler := NewTeslaDataHandler(config, app)
-	assert.NotNil(t, handler, "Expected non-nil handler")
-	assert.Equal(t, config, handler.config, "Config not properly set")
-	assert.Equal(t, app, handler.app, "App not properly set")
+
+	// Mock reverseGeocode function
+	mockReverseGeocode := func(lat, lon float64) (string, error) {
+		return "Mock Location", nil
+	}
+
+	h := NewTeslaDataHandler(config, app, mockReverseGeocode)
+	assert.NotNil(t, h, "Expected non-nil handler")
+	assert.Equal(t, config, h.config, "Config not properly set")
+	assert.Equal(t, app, h.app, "App not properly set")
+	assert.NotNil(t, h.reverseGeocode, "ReverseGeocode function not set")
 }
 
 func TestFormatVehicleStatus(t *testing.T) {
@@ -25,10 +32,16 @@ func TestFormatVehicleStatus(t *testing.T) {
 	app := &SlackApp{
 		vehicleDataStore: vehicleDataStore,
 	}
-	handler := NewTeslaDataHandler(config, app)
+
+	// Mock reverseGeocode function
+	mockReverseGeocode := func(lat, lon float64) (string, error) {
+		return "Mock Location", nil
+	}
+
+	h := NewTeslaDataHandler(config, app, mockReverseGeocode)
 
 	// Test with nil data
-	result := handler.FormatVehicleStatus(nil)
+	result := h.FormatVehicleStatus(nil)
 	assert.Equal(t, "❌ No vehicle data available", result, "Expected no data message")
 
 	// Test with sample data
@@ -45,9 +58,11 @@ func TestFormatVehicleStatus(t *testing.T) {
 		ShiftState:     "P",
 		Speed:          0,
 		Timestamp:      "2024-01-01 12:00:00",
+		Latitude:       34.0522,
+		Longitude:      -118.2437,
 	}
 
-	result = handler.FormatVehicleStatus(data)
+	result = h.FormatVehicleStatus(data)
 	assert.NotEmpty(t, result, "Expected non-empty result")
 
 	// Check for expected content
@@ -57,6 +72,7 @@ func TestFormatVehicleStatus(t *testing.T) {
 	assert.Contains(t, result, "18.0°C", "Result should contain '18.0°C'")
 	assert.Contains(t, result, "2.80 bar", "Result should contain '2.80 bar'")
 	assert.Contains(t, result, "2.70 bar", "Result should contain '2.70 bar'")
+	assert.Contains(t, result, "Mock Location", "Result should contain location info")
 }
 
 func TestFormatAlert(t *testing.T) {
@@ -65,7 +81,13 @@ func TestFormatAlert(t *testing.T) {
 	app := &SlackApp{
 		vehicleDataStore: vehicleDataStore,
 	}
-	handler := NewTeslaDataHandler(config, app)
+
+	// Mock reverseGeocode function
+	mockReverseGeocode := func(lat, lon float64) (string, error) {
+		return "Mock Location", nil
+	}
+
+	h := NewTeslaDataHandler(config, app, mockReverseGeocode)
 
 	testCases := []struct {
 		alertType string
@@ -80,7 +102,7 @@ func TestFormatAlert(t *testing.T) {
 	}
 
 	for _, tc := range testCases {
-		result := handler.FormatAlert(tc.alertType, tc.message)
+		result := h.FormatAlert(tc.alertType, tc.message)
 
 		assert.Contains(t, result, tc.emoji, "Alert should contain emoji '%s' for type '%s'", tc.emoji, tc.alertType)
 
@@ -96,7 +118,13 @@ func TestParseMQTTData(t *testing.T) {
 	app := &SlackApp{
 		vehicleDataStore: vehicleDataStore,
 	}
-	handler := NewTeslaDataHandler(config, app)
+
+	// Mock reverseGeocode function
+	mockReverseGeocode := func(lat, lon float64) (string, error) {
+		return "Mock Location", nil
+	}
+
+	h := NewTeslaDataHandler(config, app, mockReverseGeocode)
 
 	testCases := []struct {
 		topic   string
@@ -112,7 +140,7 @@ func TestParseMQTTData(t *testing.T) {
 	}
 
 	for _, tc := range testCases {
-		data := handler.ParseMQTTData(tc.topic, tc.payload)
+		data := h.ParseMQTTData(tc.topic, tc.payload)
 		assert.NotNil(t, data, "Expected non-nil data for topic %s", tc.topic)
 
 		// Check specific field based on test case
@@ -137,8 +165,14 @@ func TestGetVehicleStatusCommand(t *testing.T) {
 	app := &SlackApp{
 		vehicleDataStore: vehicleDataStore,
 	}
-	handler := NewTeslaDataHandler(config, app)
-	result := handler.GetVehicleStatusCommand()
+
+	// Mock reverseGeocode function
+	mockReverseGeocode := func(lat, lon float64) (string, error) {
+		return "Mock Location", nil
+	}
+
+	h := NewTeslaDataHandler(config, app, mockReverseGeocode)
+	result := h.GetVehicleStatusCommand()
 
 	assert.NotEmpty(t, result, "Expected non-empty result")
 
@@ -152,7 +186,13 @@ func TestHandleTeslaSubcommand(t *testing.T) {
 	app := &SlackApp{
 		vehicleDataStore: vehicleDataStore,
 	}
-	handler := NewTeslaDataHandler(config, app)
+
+	// Mock reverseGeocode function
+	mockReverseGeocode := func(lat, lon float64) (string, error) {
+		return "Mock Location", nil
+	}
+
+	h := NewTeslaDataHandler(config, app, mockReverseGeocode)
 
 	testCases := []struct {
 		subcommand string
@@ -166,7 +206,7 @@ func TestHandleTeslaSubcommand(t *testing.T) {
 	}
 
 	for _, tc := range testCases {
-		result := handler.HandleTeslaSubcommand(tc.subcommand)
+		result := h.HandleTeslaSubcommand(tc.subcommand)
 		if tc.subcommand == "" || tc.subcommand == "unknown" {
 			assert.Contains(t, result, "Tesla Vehicle Status", "Subcommand '%s' should contain 'Tesla Vehicle Status'", tc.subcommand)
 			assert.Contains(t, result, "No vehicle data available", "Subcommand '%s' should contain 'No vehicle data available'", tc.subcommand)

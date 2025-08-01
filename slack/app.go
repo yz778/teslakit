@@ -20,10 +20,11 @@ type SlackApp struct {
 	config           *types.Config
 	vehicleDataStore *types.VehicleDataStore
 	connected        chan bool
+	reverseGeocode   func(lat, lon float64) (string, error)
 }
 
 // NewSlackApp creates a new Slack application instance
-func NewSlackApp(config *types.Config, vehicleDataStore *types.VehicleDataStore) *SlackApp {
+func NewSlackApp(config *types.Config, vehicleDataStore *types.VehicleDataStore, reverseGeocode func(lat, lon float64) (string, error)) *SlackApp {
 	botToken := config.Slack.BotToken
 	appToken := config.Slack.AppToken
 
@@ -51,6 +52,7 @@ func NewSlackApp(config *types.Config, vehicleDataStore *types.VehicleDataStore)
 		config:           config,
 		vehicleDataStore: vehicleDataStore,
 		connected:        make(chan bool, 1),
+		reverseGeocode:   reverseGeocode,
 	}
 }
 
@@ -207,7 +209,7 @@ func (app *SlackApp) sendTeslaResponse(channel, args, threadTs string) {
 	app.sendResponse(channel, "_Fetching Tesla data..._", nil, threadTs)
 
 	// Get Tesla data handler
-	handler := NewTeslaDataHandler(app.config, app)
+	handler := NewTeslaDataHandler(app.config, app, app.reverseGeocode)
 
 	var response string
 	if args == "" {

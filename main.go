@@ -14,6 +14,7 @@ import (
 
 	"teslakit/handlers"
 	"teslakit/pkg/config"
+	"teslakit/pkg/geocode"
 	"teslakit/pkg/types"
 	"teslakit/slack"
 
@@ -93,7 +94,7 @@ func main() {
 	vehicleDataStore := types.NewVehicleDataStore()
 
 	// Initialize Slack app
-	slackApp := slack.NewSlackApp(appConfig, vehicleDataStore)
+	slackApp := slack.NewSlackApp(appConfig, vehicleDataStore, func(lat, lon float64) (string, error) { return geocode.ReverseGeocode(appConfig, lat, lon) })
 
 	// Start Slack app and wait for it to be ready if configured
 	if slackApp != nil {
@@ -137,6 +138,7 @@ func main() {
 		Config:           appConfig,
 		AlertFunc:        func(message string) { alertAll(message, slackApp) },
 		VehicleDataStore: vehicleDataStore,
+		ReverseGeocode:   func(lat, lon float64) (string, error) { return geocode.ReverseGeocode(appConfig, lat, lon) },
 	}
 
 	// Create handler instances

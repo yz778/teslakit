@@ -7,8 +7,9 @@ RUN go mod download
 
 COPY main.go Makefile ./
 COPY handlers/ handlers/
-COPY pkg/types/ pkg/types/
 COPY pkg/config/ pkg/config/
+COPY pkg/geocode/ pkg/geocode/
+COPY pkg/types/ pkg/types/
 COPY slack/ slack/
 RUN make build
 
