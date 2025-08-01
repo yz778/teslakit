@@ -12,7 +12,6 @@ require (
 	github.com/lib/pq v1.10.9
 	github.com/slack-go/slack v0.17.3
 	github.com/stretchr/testify v1.10.0
-	gopkg.in/yaml.v2 v2.4.0
 )
 
 require (

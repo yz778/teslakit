@@ -379,6 +379,19 @@ func (vds *VehicleDataStore) GetVehicleData() *VehicleData {
 	return &dataCopy
 }
 
+func (vds *VehicleDataStore) SetVehicleData(data *VehicleData) {
+	vds.mu.Lock()
+	defer vds.mu.Unlock()
+	vds.data = data
+}
+
+// UpdateVehicleData updates the entire vehicle data struct
+func (vds *VehicleDataStore) UpdateVehicleData(data *VehicleData) {
+	vds.mu.Lock()
+	defer vds.mu.Unlock()
+	*vds.data = *data
+}
+
 // GetOpeningsStatus returns a summary of open doors, windows, frunk, trunk
 func (vd *VehicleData) GetOpeningsStatus() string {
 	var openings []string
