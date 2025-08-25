@@ -82,6 +82,9 @@ func loadConfigManual() *types.Config {
 	config.Postgres.Password = getEnvAsString("POSTGRES_PASSWORD", "")
 	config.Postgres.DBName = getEnvAsString("POSTGRES_DB", "teslamate")
 
+	// Web Configuration
+	config.Web.ListenAddress = getEnvAsString("WEB_LISTEN_ADDRESS", ":8080")
+
 	// Alert Configuration
 	config.Alerts.Range.ThresholdKm = getEnvAsInt("ALERTS_RANGE_THRESHOLD_KM", 100)
 	config.Alerts.Range.Increment = getEnvAsInt("ALERTS_RANGE_INCREMENT", 10)

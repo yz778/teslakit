@@ -12,17 +12,15 @@ import (
 // TeslaDataHandler handles Tesla-specific data requests and formatting
 type TeslaDataHandler struct {
 	config           *types.Config
-	app              *SlackApp
 	vehicleDataStore *types.VehicleDataStore
 	reverseGeocode   func(lat, lon float64) (string, error)
 }
 
 // NewTeslaDataHandler creates a new Tesla data handler
-func NewTeslaDataHandler(config *types.Config, app *SlackApp, reverseGeocode func(lat, lon float64) (string, error)) *TeslaDataHandler {
+func NewTeslaDataHandler(config *types.Config, vehicleDataStore *types.VehicleDataStore, reverseGeocode func(lat, lon float64) (string, error)) *TeslaDataHandler {
 	return &TeslaDataHandler{
 		config:           config,
-		app:              app,
-		vehicleDataStore: app.vehicleDataStore,
+		vehicleDataStore: vehicleDataStore,
 		reverseGeocode:   reverseGeocode,
 	}
 }
