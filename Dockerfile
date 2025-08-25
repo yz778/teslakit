@@ -11,6 +11,7 @@ COPY pkg/config/ pkg/config/
 COPY pkg/geocode/ pkg/geocode/
 COPY pkg/types/ pkg/types/
 COPY slack/ slack/
+COPY web/ web/
 RUN make build
 
 ###

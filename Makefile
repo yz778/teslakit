@@ -18,9 +18,7 @@ docker:
 
 dockerpush:
 	DOCKER_HOST=ssh://vostro430 $(DOCKER_BUILD_CMD)
-	touch dist/compose/.down
-	sleep 1
-	touch dist/compose/.up
+	ssh vostro430 "cd compose.manager/teslakit ;  docker compose down ; docker compose up -d"
 
 clean:
 	rm -f $(BUILD_OUTPUT)
