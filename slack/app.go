@@ -209,7 +209,7 @@ func (app *SlackApp) sendTeslaResponse(channel, args, threadTs string) {
 	app.sendResponse(channel, "_Fetching Tesla data..._", nil, threadTs)
 
 	// Get Tesla data handler
-	handler := NewTeslaDataHandler(app.config, app, app.reverseGeocode)
+	handler := NewTeslaDataHandler(app.config, app.vehicleDataStore, app.reverseGeocode)
 
 	var response string
 	if args == "" {

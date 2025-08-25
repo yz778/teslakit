@@ -17,6 +17,7 @@ import (
 	"teslakit/pkg/geocode"
 	"teslakit/pkg/types"
 	"teslakit/slack"
+	"teslakit/web"
 
 	mqtt "github.com/eclipse/paho.mqtt.golang"
 	"github.com/google/uuid"
@@ -114,6 +115,10 @@ func main() {
 			log.Println("Slack app connection timeout, continuing with MQTT setup")
 		}
 	}
+
+	// Initialize Web server
+	webServer := web.NewWebServer(appConfig, vehicleDataStore, func(lat, lon float64) (string, error) { return geocode.ReverseGeocode(appConfig, lat, lon) })
+	go webServer.Start()
 
 	log.Printf("Connecting to %s as %s", appConfig.MQTT.BrokerURL, appConfig.MQTT.ClientID)
 	opts := mqtt.NewClientOptions().AddBroker(appConfig.MQTT.BrokerURL).SetClientID(appConfig.MQTT.ClientID)
