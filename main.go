@@ -94,8 +94,12 @@ func main() {
 	// Create shared vehicle data store
 	vehicleDataStore := types.NewVehicleDataStore()
 
+	// Create cached geocoder
+	cachedGeocoder := geocode.NewCachedGeocoder(appConfig)
+	log.Println("Initialized geocoding cache with 1000-entry LRU cache")
+
 	// Initialize Slack app
-	slackApp := slack.NewSlackApp(appConfig, vehicleDataStore, func(lat, lon float64) (string, error) { return geocode.ReverseGeocode(appConfig, lat, lon) })
+	slackApp := slack.NewSlackApp(appConfig, vehicleDataStore, cachedGeocoder.ReverseGeocode)
 
 	// Start Slack app and wait for it to be ready if configured
 	if slackApp != nil {
@@ -117,7 +121,7 @@ func main() {
 	}
 
 	// Initialize Web server
-	webServer := web.NewWebServer(appConfig, vehicleDataStore, func(lat, lon float64) (string, error) { return geocode.ReverseGeocode(appConfig, lat, lon) })
+	webServer := web.NewWebServer(appConfig, vehicleDataStore, cachedGeocoder.ReverseGeocode)
 	go webServer.Start()
 
 	log.Printf("Connecting to %s as %s", appConfig.MQTT.BrokerURL, appConfig.MQTT.ClientID)
@@ -143,7 +147,7 @@ func main() {
 		Config:           appConfig,
 		AlertFunc:        func(message string) { alertAll(message, slackApp) },
 		VehicleDataStore: vehicleDataStore,
-		ReverseGeocode:   func(lat, lon float64) (string, error) { return geocode.ReverseGeocode(appConfig, lat, lon) },
+		ReverseGeocode:   cachedGeocoder.ReverseGeocode,
 	}
 
 	// Create handler instances
@@ -194,6 +198,13 @@ func main() {
 	// Wait for signal - this blocks the main goroutine
 	sig := <-sigs
 	log.Printf("Received signal %s, shutting down...", sig)
+
+	// Shutdown web server
+	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer shutdownCancel()
+	if err := webServer.Shutdown(shutdownCtx); err != nil {
+		log.Printf("Web server shutdown error: %v", err)
+	}
 
 	// Cancel context to stop Slack app
 	cancel()

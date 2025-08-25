@@ -57,6 +57,9 @@ type Config struct {
 		Password string `envconfig:"POSTGRES_PASSWORD" required:"true"`
 		DBName   string `envconfig:"POSTGRES_DB" required:"true"`
 	}
+	Web struct {
+		ListenAddress string `envconfig:"WEB_LISTEN_ADDRESS" default:":8080"`
+	}
 	Alerts struct {
 		Range struct {
 			ThresholdKm int `envconfig:"ALERTS_RANGE_THRESHOLD_KM" default:"100"`
